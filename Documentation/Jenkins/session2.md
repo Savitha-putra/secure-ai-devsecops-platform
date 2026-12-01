@@ -110,7 +110,7 @@ pipeline {
 
     // 3. Inject global tools configured in Manage Jenkins -> Tools
     tools {
-        maven 'Maven-3.9'
+        maven 'maven'
     }
 
     // 4. Pipeline-wide environment variables
