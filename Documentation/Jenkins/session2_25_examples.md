@@ -88,6 +88,24 @@ pipeline {
         }
     }
 }
+
+//if you want to run on specific pipelines use below script
+pipeline {
+    agent {
+        label 'agent-2'
+    }
+    stages {
+        stage('Verify Agent-2 Environment') {
+            steps {
+                sh '''
+                    echo "Running on Node: $NODE_NAME"
+                    echo "Container Hostname: $(hostname)"
+                    java -version
+                '''
+            }
+        }
+    }
+}
 ```
 
 Expected result:
