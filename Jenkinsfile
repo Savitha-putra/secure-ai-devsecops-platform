@@ -1,5 +1,6 @@
 pipeline {
     agent any
+
     triggers {
         githubPush()
     }
@@ -7,19 +8,17 @@ pipeline {
     stages {
         stage('Checkout') {
             steps {
-                echo 'Jenkinsfile Retrieved from GitHub'
+                git(
+                    url: 'https://github.com/Savitha-putra/secure-ai-devsecops-platform.git',
+                    branch: 'main'
+                )
             }
         }
 
         stage('Build') {
             steps {
-                echo 'Application Build Started'
-            }
-        }
-
-        stage('Testing') {
-            steps {
-                echo 'Application Testing Completed'
+                echo 'GitHub Push Detected'
+                echo 'Starting Application Build'
             }
         }
     }
