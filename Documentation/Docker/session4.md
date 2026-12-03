@@ -276,8 +276,310 @@ This repository houses my complete labs, mini-projects, and enterprise capstones
 | **Cloud Registry Workflows** | Cannot push/pull images; unfamiliar with ECR/Hub auth. | Successfully tags and pushes images to Docker Hub and AWS ECR. | Implements immutable image digest pinning, multi-arch builds, and automated registry release pipelines. |
 | **Overall Capstone Quality** | Incomplete projects; unstructured repositories. | Well-organized repository with clean README documentation. | Production-grade codebases featuring hardened multi-stage Dockerfiles, persistent named volumes, and professional portfolio updates. |
 
-**Final Course Score: /15**
+Here are the reference solutions, implementation steps, and command snippets for **all 25 mini-projects** from Session 4 (Docker Compose, Docker Hub, and AWS ECR). You can use these keys to grade student submissions or share them as reference implementations.
 
-***
+---
 
-**COURSE COMPLETE.** You are now fully equipped with job-ready Docker skills, a robust GitHub portfolio, and LinkedIn-ready project showcases! 🚀
+### Project 1: Single Service Compose
+* **Objective:** Deploy an Nginx server using a basic `docker-compose.yml` file.
+* **Solution / Steps:**
+  1. Create `docker-compose.yml`:
+     ```yaml
+     version: '3.8'
+     services:
+       web:
+         image: nginx:alpine
+         ports:
+           - "8080:80"
+     ```
+  2. Run the stack: `docker compose up -d`
+  3. Verify: `curl localhost:8080`
+
+---
+
+### Project 2: Two-Tier Web & DB Stack
+* **Objective:** Spin up an Nginx web server and a PostgreSQL database in a single stack.
+* **Solution / Steps:**
+  1. Create `docker-compose.yml`:
+     ```yaml
+     version: '3.8'
+     services:
+       web:
+         image: nginx:alpine
+       db:
+         image: postgres:14-alpine
+         environment:
+           POSTGRES_PASSWORD: secretpassword
+     ```
+  2. Run: `docker compose up -d`
+  3. Verify running containers: `docker compose ps`
+
+---
+
+### Project 3: Environment File Injection
+* **Objective:** Pass database passwords and ports securely using an external `.env` file.
+* **Solution / Steps:**
+  1. Create `.env`:
+     ```env
+     POSTGRES_PASSWORD=mysecurepassword
+     APP_PORT=8080
+     ```
+  2. Create `docker-compose.yml`:
+     ```yaml
+     version: '3.8'
+     services:
+       db:
+         image: postgres:14-alpine
+         environment:
+           POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+     ```
+  3. Run: `docker compose up -d`
+
+---
+
+### Project 4: Custom Network Compose
+* **Objective:** Define a custom bridge network inside `docker-compose.yml` for isolated communication.
+* **Solution / Steps:**
+  1. Configure networks in `docker-compose.yml`:
+     ```yaml
+     version: '3.8'
+     services:
+       app:
+         image: alpine
+         command: sleep 3600
+         networks:
+           - custom-net
+     networks:
+       custom-net:
+         driver: bridge
+     ```
+  2. Run and check: `docker network ls`
+
+---
+
+### Project 5: Named Volume Persistence
+* **Objective:** Configure named volumes in Compose to ensure database data survives `compose down`.
+* **Solution / Steps:**
+  1. Configure volumes in `docker-compose.yml`:
+     ```yaml
+     version: '3.8'
+     services:
+       db:
+         image: postgres:14-alpine
+         environment:
+           POSTGRES_PASSWORD: pass
+         volumes:
+           - db_data:/var/lib/postgresql/data
+     volumes:
+       db_data:
+     ```
+  2. Run `docker compose down` and verify the volume still exists via `docker volume ls`.
+
+---
+
+### Project 6: Build Context Compose
+* **Objective:** Build a custom local Dockerfile directly inside a Compose service definition.
+* **Solution / Steps:**
+  1. Create a basic `Dockerfile` and a `docker-compose.yml`:
+     ```yaml
+     version: '3.8'
+     services:
+       custom-app:
+         build: .
+         ports:
+           - "5000:5000"
+     ```
+  2. Run: `docker compose up --build -d`
+
+---
+
+### Project 7: Depends_On Health Ordering
+* **Objective:** Use `depends_on` to start the database before the API service.
+* **Solution / Steps:**
+  1. Configure dependency order:
+     ```yaml
+     version: '3.8'
+     services:
+       api:
+         image: alpine
+         depends_on:
+           - db
+       db:
+         image: postgres:14-alpine
+         environment:
+           POSTGRES_PASSWORD: pass
+     ```
+
+---
+
+### Project 8: Scale Service Instances
+* **Objective:** Scale a worker service to 3 replicas using the CLI scale flag.
+* **Solution / Steps:**
+  1. Define a worker service in compose, then run:
+     ```bash
+     docker compose up -d --scale worker=3
+     ```
+  2. Verify: `docker compose ps`
+
+---
+
+### Project 9: Compose Log Aggregation
+* **Objective:** Tail logs across all services simultaneously using `docker compose logs`.
+* **Solution / Steps:**
+  1. Run: `docker compose logs -f`
+  2. Observe combined output streams from all active containers in the stack.
+
+---
+
+### Project 10: Override File Pattern
+* **Objective:** Use `docker-compose.override.yml` to inject development settings over production defaults.
+* **Solution / Steps:**
+  1. Create `docker-compose.override.yml` with custom ports or debug environment variables.
+  2. Run `docker compose config` to verify the merged configuration output.
+
+---
+
+### Project 11: Resource Limits in Compose
+* **Objective:** Enforce CPU and memory limits per service inside the compose file.
+* **Solution / Steps:**
+  1. Add resource deployment keys:
+     ```yaml
+     deploy:
+       resources:
+         limits:
+           cpus: '0.50'
+           memory: 256M
+     ```
+
+---
+
+### Project 12: Compose Troubleshooting Lab
+* **Objective:** Document a compose file syntax or dependency error and its resolution.
+* **Solution / Steps:**
+  * Write a short Markdown report detailing a common YAML indentation error or a port collision issue and how it was debugged using `docker compose config`.
+
+---
+
+### Project 13: Docker Hub Authentication
+* **Objective:** Authenticate local Docker client with Docker Hub securely using Access Tokens.
+* **Solution / Steps:**
+  1. Run: `docker login`
+  2. Enter username and Personal Access Token (PAT) when prompted.
+
+---
+
+### Project 14: Tag & Push to Docker Hub
+* **Objective:** Tag a local image and push it to a public Docker Hub repository.
+* **Solution / Steps:**
+  ```bash
+  docker tag my-local-app:latest yourusername/my-local-app:v1.0
+  docker push yourusername/my-local-app:v1.0
+  ```
+
+---
+
+### Project 15: Pull & Run from Hub
+* **Objective:** Pull your pushed image from Docker Hub and run it.
+* **Solution / Steps:**
+  ```bash
+  docker pull yourusername/my-local-app:v1.0
+  docker run -d -p 8080:80 yourusername/my-local-app:v1.0
+  ```
+
+---
+
+### Project 16: Semantic Version Tagging
+* **Objective:** Tag an image with multiple versions (`v1.0.0`, `v1`, `latest`) and push all tags.
+* **Solution / Steps:**
+  ```bash
+  docker tag my-app:latest user/app:v1.0.0
+  docker tag my-app:latest user/app:v1
+  docker tag my-app:latest user/app:latest
+  docker push --all-tags user/app
+  ```
+
+---
+
+### Project 17: AWS ECR Auth Simulation
+* **Objective:** Generate an AWS ECR login password token via AWS CLI.
+* **Solution / Steps:**
+  ```bash
+  aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin 123456789012.dkr.ecr.us-east-1.amazonaws.com
+  ```
+
+---
+
+### Project 18: Create ECR Repository
+* **Objective:** Create a private AWS ECR repository using the AWS CLI.
+* **Solution / Steps:**
+  ```bash
+  aws ecr create-repository --repository-name enterprise-api --region us-east-1
+  ```
+
+---
+
+### Project 19: Tag for AWS ECR
+* **Objective:** Re-tag a local image to match the full ECR registry URI schema.
+* **Solution / Steps:**
+  ```bash
+  docker tag enterprise-api:latest 123456789012.dkr.ecr.us-east-1.amazonaws.com/enterprise-api:v1.0
+  ```
+
+---
+
+### Project 20: Push to AWS ECR
+* **Objective:** Push the production image layers up to your private AWS ECR repository.
+* **Solution / Steps:**
+  ```bash
+  docker push 123456789012.dkr.ecr.us-east-1.amazonaws.com/enterprise-api:v1.0
+  ```
+
+---
+
+### Project 21: Pull from AWS ECR
+* **Objective:** Pull the production image down from AWS ECR to verify retrieval permissions.
+* **Solution / Steps:**
+  ```bash
+  docker pull 123456789012.dkr.ecr.us-east-1.amazonaws.com/enterprise-api:v1.0
+  ```
+
+---
+
+### Project 22: Compose with Registry Images
+* **Objective:** Configure a `docker-compose.yml` to pull pre-built images directly from Docker Hub or ECR.
+* **Solution / Steps:**
+  1. Reference remote registry URIs in compose:
+     ```yaml
+     services:
+       api:
+         image: 123456789012.dkr.ecr.us-east-1.amazonaws.com/enterprise-api:v1.0
+     ```
+  2. Run: `docker compose pull && docker compose up -d`
+
+---
+
+### Project 23: Image Digest Inspection
+* **Objective:** Inspect and document the immutable SHA256 content digest of a pushed registry image.
+* **Solution / Steps:**
+  ```bash
+  docker inspect --format='{{index .RepoDigests 0}}' yourusername/my-local-app:v1.0
+  ```
+
+---
+
+### Project 24: Registry Cleanup Automation
+* **Objective:** Write a script to clean up local images and remove stale build cache artifacts.
+* **Solution / Steps:**
+  ```bash
+  #!/bin/bash
+  echo "Cleaning up local container cache and unused images..."
+  docker system prune -a -f --volumes
+  echo "Cleanup complete!"
+  ```
+
+---
+
+### Project 25: Capstone - The Complete Pipeline
+* **Objective:** Combine a multi-service Compose app, custom Dockerfile, and ECR push scripts into a professional GitHub repository.
+* **Solution / Steps:**
+  1. Structure repo containing `docker-compose.yml`, multi-stage `Dockerfile`, `.env.example`, and deployment shell scripts. Push to GitHub to finalize the portfolio.
