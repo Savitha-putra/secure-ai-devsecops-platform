@@ -174,3 +174,140 @@ docker-fundamentals-portfolio/
 ***
 
 **Please reply "CONTINUE" to receive Part C: 25+ Q&A, LinkedIn Templates, GitHub Snippet, and Assessment.**
+
+# Part C: 25+ Q&A, LinkedIn Templates, GitHub Snippet, and Assessment
+
+This is the final part of **Session 1**. This section is designed to prepare students for the "Technical Round" of an interview and to provide them with the professional documentation tools they need to showcase their work.
+
+---
+
+### 7. 25+ Q&A (Interview & Troubleshooting Edition)
+
+These questions are categorized to help students prepare for different styles of interviews.
+
+#### **Category 1: Core Concepts (The "Why" and "What")**
+1. **Q: What is the difference between a Virtual Machine (VM) and a Docker Container?**
+   - **A:** A VM includes a full Guest OS, making it heavy and slow to start. A container shares the Host OS kernel and only contains the application and its dependencies, making it lightweight, fast, and efficient.
+2. **Q: Explain the relationship between an Image and a Container.**
+   - **A:** An image is a read-only template (the blueprint). A container is a running, writable instance of that image.
+3. **Q: What is a Docker Registry?**
+   - **A:** A storage system for Docker images. Docker Hub is the most common public registry.
+4. **Q: What is the Docker Daemon?**
+   - **A:** The background service (`dockerd`) that manages Docker objects like images, containers, networks, and volumes.
+5. **Q: What does "Container Isolation" mean?**
+   - **A:** It means processes inside one container cannot see or interfere with processes in another container or the host OS, unless explicitly permitted.
+
+#### **Category 2: Command Mastery (The "How")**
+6. **Q: How do you run a container in the background?**
+   - **A:** Use the `-d` (detached) flag. `docker run -d <image>`
+7. **Q: What is the difference between `docker stop` and `docker kill`?**
+   - **A:** `docker stop` sends a `SIGTERM` signal (allowing the container to shut down gracefully). `docker kill` sends a `SIGKILL` (terminating the process immediately).
+8. **Q: How can you see the logs of a running container?**
+   - **A:** `docker logs <container_id_or_name>`
+9. **Q: How do you enter an interactive shell inside a running container?**
+   - **A:** `docker exec -it <container_id_or_name> sh` (or `bash`).
+10. **Q: How do you list all containers, including those that are stopped?**
+    - **A:** `docker ps -a`
+11. **Q: How do you remove an image from your local system?**
+    - **A:** `docker rmi <image_id>`
+12. **Q: How do you check how much CPU and Memory a container is using?**
+    - **A:** `docker stats`
+13. **Q: How do you find the IP address of a running container?**
+    - **A:** `docker inspect <container_name> | grep IPAddress`
+14. **Q: What command would you use to clean up all stopped containers and unused networks?**
+    - **A:** `docker system prune`
+15. **Q: How do you map host port 8080 to container port 80?**
+    - **A:** `docker run -p 8080:80 <image>`
+
+#### **Category 3: Troubleshooting & Scenarios (The "Real World")**
+16. **Q: You run `docker ps` but your container is not listed. What is the first thing you check?**
+    - **A:** Run `docker ps -a` to see if the container exited due to an error.
+17. **Q: A container starts and immediately exits. How do you investigate?**
+    - **A:** Check the logs using `docker logs <container_id>`.
+18. **Q: You get an error: "Bind for 0.0.0.0:80 failed: port is already allocated". What does this mean?**
+    - **A:** Another process (or another Docker container) is already using port 80 on your host machine.
+19. **Q: What is a "dangling image"?**
+    - **A:** An image that has no relationship to any tagged image; it usually occurs when you build a new version of an image with the same name/tag.
+20. **Q: How can you run a container if you don't have the image locally?**
+    - **A:** Docker will automatically attempt to `pull` the image from the registry if it's not found locally when you run `docker run`.
+21. **Q: Can you run multiple containers from the same image?**
+    - **A:** Yes, each `docker run` command creates a new, independent instance (container) from that single image.
+22. **Q: What is the purpose of the `-it` flag in `docker run -it alpine sh`?**
+    - **A:** `-i` (interactive) keeps STDIN open, and `-t` (tty) allocates a pseudo-TTY, allowing you to interact with the shell.
+23. **Q: How do you pass an environment variable to a container at runtime?**
+    - **A:** Using the `-e` flag: `docker run -e MY_VAR=hello alpine env`
+24. **Q: If a container is consuming too much memory, how can you identify it?**
+    - **A:** Use `docker stats` to see real-time resource consumption.
+25. **Q: How do you verify if a container is still running?**
+    - **A:** `docker ps` (it will only show running containers).
+
+---
+
+### 8. LinkedIn Posting Template (The "Quick Win" Version)
+*Students can use this for smaller daily updates.*
+
+> 🐳 **Docker Day 1: Done!**
+>
+> Just finished my first deep dive into Docker Fundamentals. From pulling images to managing the container lifecycle and troubleshooting exited containers, I've moved from "What is a container?" to "I can manage containers!"
+>
+> **Key skills unlocked:**
+> 🛠️ Docker CLI (run, stop, ps, rm, logs)
+> 🛠️ Image & Container lifecycle management
+> 🛠️ Troubleshooting container exits
+>
+> Onward to Session 2: Dockerfiles! 🚀
+>
+> #Docker #DevOps #LearningInPublic #Containers #TechJourney
+
+---
+
+### 9. GitHub Documentation Snippet
+*Students should copy this into their `README.md` for their project repositories.*
+
+```markdown
+# Docker Fundamentals - Learning Lab
+
+## 📌 Overview
+This repository contains my hands-on practice and mini-projects for **Session 1: Docker Fundamentals**. The goal of this module is to master the Docker CLI and understand the container lifecycle.
+
+## 🛠️ Skills Demonstrated
+- **Container Lifecycle:** Creating, starting, stopping, and removing containers.
+- **Image Management:** Pulling, tagging, and inspecting images.
+- **Resource Monitoring:** Tracking CPU/Memory usage via `docker stats`.
+- **Troubleshooting:** Using `docker logs` and `docker inspect` to debug container issues.
+
+## 🚀 Key Commands Used
+| Command | Purpose |
+|---------|---------|
+| `docker run -d` | Run container in detached mode |
+| `docker ps -a` | List all containers |
+| `docker exec -it` | Enter a running container |
+| `docker logs` | View container output |
+| `docker system prune`| Cleanup unused data |
+
+## 📂 Project Structure
+- `/projects/01-static-web-server`: Deployment of Nginx.
+- `/projects/02-image-audit`: Comparison of Alpine vs Ubuntu sizes.
+...
+```
+
+---
+
+### 10. Assessment and Rubric
+*For the Instructor to grade the student's progress.*
+
+| Criteria | Needs Improvement (1) | Meets Expectations (3) | Exceeds Expectations (5) |
+|----------|-----------------------|------------------------|--------------------------|
+| **Hands-on Completion** | Completed < 10 Killercoda tasks. | Completed 20+ Killercoda tasks. | Completed all 25+ tasks perfectly. |
+| **Mini Projects** | 0-5 projects documented. | 10-20 projects documented. | 25 projects documented with screenshots. |
+| **GitHub Portfolio** | No repository or very messy. | Organized repo with README. | Professional repo with clear structure & templates. |
+| **Technical Quiz** | Cannot answer basic CLI questions. | Can answer most CLI & concept questions. | Can troubleshoot complex "what-if" scenarios. |
+| **LinkedIn/Proof** | No proof of learning shared. | Shared one basic update. | Shared high-quality project demos/summaries. |
+
+**Total Score: /25**
+
+***
+
+**SESSION 1 COMPLETE.**
+
+**Please reply “NEXT” for Session 2: Dockerfile and Multi-stage Builds.**
