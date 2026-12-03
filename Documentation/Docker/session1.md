@@ -119,3 +119,58 @@ docker-fundamentals-portfolio/
 
 **Please reply "CONTINUE" to receive Part B (Part 2 of 2: Projects 13–25).**
 **Please reply "CONTINUE" to receive Part B: 25 Home Mini Projects.**
+# Part B: 25 Home Mini Projects (Part 2 of 2: Projects 13–25)
+
+The following projects complete the set. These are designed to move the student from "running a command" to "solving a problem," which is what recruiters look for.
+
+| # | Project Title | Summary | DevOps Value | Stack | Deliverable |
+|:---|:---|:---|:---|:---|:---|
+| **13** | **Multi-Container Ping** | Run two containers (Alpine & Ubuntu) and try to ping one from the other. | Troubleshooting network connectivity. | Alpine, Ubuntu | Log file showing successful/failed ping. |
+| **14** | **The OS Inspector** | Pull Alpine, Ubuntu, and Centos; compare their file systems and sizes. | Understanding lightweight vs heavyweight base images. | Docker CLI | A comparison table in a Markdown file. |
+| **15** | **Lifecycle Mastery** | Execute a full cycle: Run $\rightarrow$ Pause $\rightarrow$ Unpause $\rightarrow$ Stop $\rightarrow$ Start $\rightarrow$ RM. | Mastering container state management. | Docker CLI | A timestamped log of all commands. |
+| **16** | **The Tagging Workflow** | Pull `nginx:latest`, tag it as `my-web:v1`, `my-web:v2`, and `my-web:prod`. | Understanding release versioning and stability. | Nginx | `docker images` screenshot showing all tags. |
+| **17** | **Environment Injection** | Run a container that prints specific environment variables (e.g., DB_URL, API_KEY). | Understanding "Twelve-Factor App" configuration. | Alpine/Bash | A text file with the `env` command output. |
+| **18** | **Resource Limit Lab** | Run a container with `--memory="50m"` and observe its behavior under load. | Capacity planning and preventing "Noisy Neighbor" issues. | Docker CLI | Screenshot of `docker stats` showing limits. |
+| **19** | **Port Conflict Resolution**| Try to run two containers on port 80 and document how to fix the error. | Understanding host-port mapping and conflict management. | Nginx | A "Troubleshooting Report" in Markdown. |
+| **20** | **The Zombie Hunter** | Identify and remove all "dangling" images and exited containers. | Maintaining system health and disk space. | Docker CLI | A "Before and After" disk usage report. |
+| **21** | **Toolbox via Container**| Run `git` or `curl` using a container without installing them on the host. | Using containers as portable developer tools. | Git/Alpine | Command output showing the tool working. |
+| **22** | **Persistence Proof** | Create a container, write a file, delete the container, and prove the file is gone. | Understanding why Volumes (Session 3) are necessary. | Alpine | A "Proof of Loss" text file. |
+| **23** | **Image Layer Deep-Dive**| Use `docker history` to analyze how many layers an image has. | Optimizing build time and image size. | Docker CLI | A Markdown table of layers and their sizes. |
+| **24** | **The Log Collector** | Run a container that generates frequent logs and extract them to a host file. | Learning how to collect logs for observability. | Nginx/Bash | A `.log` file saved on the host machine. |
+| **25** | **Capstone: The Docker Portfolio**| A single GitHub Repo containing all 24 previous projects organized neatly. | **This is the student's primary resume piece.** | All Docker | A professional GitHub Repository. |
+
+### 🚀 LinkedIn/GitHub Details for Projects 13–25
+
+**GitHub Repo Structure (Final Portfolio):**
+```text
+docker-fundamentals-portfolio/
+├── README.md (The "Master" README)
+├── 01-static-web-server/
+├── ...
+├── 13-multi-container-ping/
+├── 25-capstone-portfolio/
+└── assets/ (All screenshots/videos)
+```
+
+**LinkedIn Post Template (For Capstone Completion):**
+> 🎓 **Mission Accomplished: Docker Fundamentals Completed!**
+>
+> I am excited to share that I have completed an intensive 8-hour hands-on deep dive into Docker! 🐳
+>
+> Instead of just watching videos, I completed **25 mini-projects** and **25+ industry-style tasks** on Killercoda, focusing on:
+> 🛠️ Container Lifecycle & CLI Mastery
+> 📊 Resource Monitoring (`docker stats`)
+> 🏗️ Image Layer Optimization & Tagging
+> 🕵️ Troubleshooting & Log Analysis
+>
+> I've documented my entire journey, including troubleshooting reports and resource audits, in my GitHub repository.
+>
+> 🔗 **View my work here:** [Insert Your GitHub Link]
+>
+> Ready to apply these skills to real-world DevOps workflows! 🚀
+>
+> #Docker #DevOps #CloudNative #Containerization #LearningByDoing #JobReady #TechPortfolio
+
+***
+
+**Please reply "CONTINUE" to receive Part C: 25+ Q&A, LinkedIn Templates, GitHub Snippet, and Assessment.**
