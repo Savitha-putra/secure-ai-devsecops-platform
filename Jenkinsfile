@@ -1,24 +1,14 @@
 pipeline {
-    agent any
+    agent { label 'agent-1' }
 
     triggers {
         githubPush()
     }
 
     stages {
-        stage('Checkout') {
-            steps {
-                git(
-                    url: 'https://github.com/Savitha-putra/secure-ai-devsecops-platform.git',
-                    branch: 'main'
-                )
-            }
-        }
-
         stage('Build') {
             steps {
-                echo 'GitHub Push Detected'
-                echo 'Starting Application Build'
+                echo 'Triggered automatically by GitHub push!'
             }
         }
     }
