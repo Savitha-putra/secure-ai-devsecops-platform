@@ -309,5 +309,362 @@ This repository contains my hands-on practice and mini-projects for **Session 1:
 ***
 
 **SESSION 1 COMPLETE.**
+Here are the answers, solutions, and implementation steps for **all 25 mini projects** from Session 1. You can use these reference guides to grade student submissions or share them as solution keys.
+
+---
+
+### Project 1: The Static Web Server
+* **Objective:** Deploy a basic Nginx container with a custom `index.html`.
+* **Solution / Steps:**
+  1. Create a local file named `index.html`:
+     ```html
+     <h1>Hello from My Docker Container!</h1>
+     ```
+  2. Run Nginx and mount your local file into the container's web root:
+     ```bash
+     docker run -d --name my-web-server -p 8080:80 -v $(pwd)/index.html:/usr/share/nginx/html/index.html nginx
+     ```
+  3. **Verification:** Open `http://localhost:8080` in your browser or run `curl localhost:8080`.
+
+---
+
+### Project 2: Image Size Auditor
+* **Objective:** Compare the disk footprint of `ubuntu` vs `alpine` images.
+* **Solution / Steps:**
+  1. Pull both images:
+     ```bash
+     docker pull ubuntu
+     docker pull alpine
+     ```
+  2. Check their sizes using the images command:
+     ```bash
+     docker images | grep -E "ubuntu|alpine"
+     ```
+  3. **Result:** Document the size difference (Ubuntu is ~77MB+, Alpine is ~5MB) in your Markdown report.
+
+---
+
+### Project 3: Python Sandbox
+* **Objective:** Run a simple Python script inside a container without a local installation.
+* **Solution / Steps:**
+  1. Run an interactive Python container:
+     ```bash
+     docker run -it --rm python:3.9-slim python -c "print('Hello from Python inside Docker!')"
+     ```
+  2. **Verification:** The script executes and the container automatically deletes itself (`--rm`).
+
+---
+
+### Project 4: Database Quick-Start
+* **Objective:** Spin up a PostgreSQL container and verify connectivity.
+* **Solution / Steps:**
+  1. Start Postgres in detached mode with environment variables:
+     ```bash
+     docker run -d --name my-postgres -e POSTGRES_PASSWORD=mysecretpassword -p 5432:5432 postgres
+     ```
+  2. Connect to it using the container's built-in client:
+     ```bash
+     docker exec -it my-postgres psql -U postgres
+     ```
+  3. **Verification:** Run `\l` inside the `psql` prompt to see databases, then type `\q` to exit.
+
+---
+
+### Project 5: Redis Cache Runner
+* **Objective:** Run a Redis instance and perform a `SET/GET` via CLI.
+* **Solution / Steps:**
+  1. Run Redis:
+     ```bash
+     docker run -d --name my-redis -p 6379:6379 redis
+     ```
+  2. Run commands using `redis-cli` inside the container:
+     ```bash
+     docker exec -it my-redis redis-cli set training "docker"
+     docker exec -it my-redis redis-cli get training
+     ```
+  3. **Verification:** The output should return `"docker"`.
+
+---
+
+### Project 6: Env-Var Configurator
+* **Objective:** Run a container and pass custom metadata via `-e` flags.
+* **Solution / Steps:**
+  1. Run an Alpine container passing an environment variable:
+     ```bash
+     docker run --rm -e ENVIRONMENT=production -e APP_NAME=user-service alpine env
+     ```
+  2. **Verification:** Look for `ENVIRONMENT=production` and `APP_NAME=user-service` in the output list.
+
+---
+
+### Project 7: The Container Explorer
+* **Objective:** Use `docker exec` to navigate and list files in a Debian container.
+* **Solution / Steps:**
+  1. Start a long-running container:
+     ```bash
+     docker run -d --name debian-box debian sleep 3600
+     ```
+  2. Execute an interactive shell to explore:
+     ```bash
+     docker exec -it debian-box bash
+     ```
+  3. Inside the shell, run `ls -la /` and then type `exit`. Clean up with `docker rm -f debian-box`.
+
+---
+
+### Project 8: Version Tagging Lab
+* **Objective:** Create three different tags (`v1`, `v2`, `latest`) for the same image.
+* **Solution / Steps:**
+  1. Pull base image:
+     ```bash
+     docker pull nginx:alpine
+     ```
+  2. Tag it multiple times:
+     ```bash
+     docker tag nginx:alpine mycompany/web:v1
+     docker tag nginx:alpine mycompany/web:v2
+     docker tag nginx:alpine mycompany/web:latest
+     ```
+  3. **Verification:** Run `docker images` to see all custom tags pointing to the same image ID.
+
+---
+
+### Project 9: The Log Detective
+* **Objective:** Intentionally run a broken command and extract the error log.
+* **Solution / Steps:**
+  1. Run a container with a command that crashes immediately:
+     ```bash
+     docker run --name broken-app alpine sh -c "echo 'Starting...' && exit 1"
+     ```
+  2. Extract the logs:
+     ```bash
+     docker logs broken-app > error.log
+     ```
+  3. **Verification:** View the `error.log` file contents using `cat error.log`.
+
+---
+
+### Project 10: Resource Monitor
+* **Objective:** Use `docker stats` to track a container's CPU/RAM usage.
+* **Solution / Steps:**
+  1. Start a resource-intensive container (e.g., an infinite loop):
+     ```bash
+     docker run -d --name stress-container alpine sh -c "while true; do echo 'working'; done"
+     ```
+  2. Open another terminal and run stats without streaming continuously:
+     ```bash
+     docker stats --no-stream
+     ```
+  3. Clean up: `docker rm -f stress-container`.
+
+---
+
+### Project 11: Container Hygiene Script
+* **Objective:** Write a Bash script to clean up all stopped containers automatically.
+* **Solution / Steps:**
+  1. Create a script file named `clean.sh`:
+     ```bash
+     #!/bin/bash
+     echo "Cleaning up stopped containers..."
+     docker container prune -f
+     echo "Cleanup complete!"
+     ```
+  2. Make it executable and run it:
+     ```bash
+     chmod +x clean.sh
+     ./clean.sh
+     ```
+
+---
+
+### Project 12: The Port Mapper
+* **Objective:** Map a container's port 80 to host port 8080 and verify it.
+* **Solution / Steps:**
+  1. Run Nginx with port mapping:
+     ```bash
+     docker run -d --name port-test -p 8080:80 nginx
+     ```
+  2. Test connection:
+     ```bash
+     curl -I http://localhost:8080
+     ```
+  3. Clean up: `docker rm -f port-test`.
+
+---
+
+### Project 13: Multi-Container Ping
+* **Objective:** Run two containers and try to ping one from the other (note: requires a shared network or bridge, but basic default bridge behavior can be tested via inspect/IP).
+* **Solution / Steps:**
+  1. Run a container and get its IP:
+     ```bash
+     docker run -d --name target-alpine alpine sleep 3600
+     TARGET_IP=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' target-alpine)
+     ```
+  2. Run another container and ping that IP:
+     ```bash
+     docker run --rm alpine ping -c 3 $TARGET_IP
+     ```
+  3. Clean up: `docker rm -f target-alpine`.
+
+---
+
+### Project 14: The OS Inspector
+* **Objective:** Compare file systems and contents of `alpine` vs `ubuntu`.
+* **Solution / Steps:**
+  1. Check files inside Alpine: `docker run --rm alpine ls -la /`
+  2. Check files inside Ubuntu: `docker run --rm ubuntu ls -la /`
+  3. **Result:** Document that Alpine lacks standard packages like `bash` or `apt`, whereas Ubuntu uses `apt` and includes more pre-installed utilities.
+
+---
+
+### Project 15: Lifecycle Mastery
+* **Objective:** Execute a full cycle: Run $\rightarrow$ Pause $\rightarrow$ Unpause $\rightarrow$ Stop $\rightarrow$ Start $\rightarrow$ RM.
+* **Solution / Steps:**
+  ```bash
+  docker run -d --name lifecycle-box nginx
+  docker pause lifecycle-box      # State: Paused
+  docker unpause lifecycle-box    # State: Running
+  docker stop lifecycle-box       # State: Exited
+  docker start lifecycle-box      # State: Running
+  docker rm -f lifecycle-box      # Deleted
+  ```
+
+---
+
+### Project 16: The Tagging Workflow
+* **Objective:** Practice tagging images with environment indicators.
+* **Solution / Steps:**
+  ```bash
+  docker pull redis:alpine
+  docker tag redis:alpine myapp-cache:dev
+  docker tag redis:alpine myapp-cache:staging
+  docker images | grep myapp-cache
+  ```
+
+---
+
+### Project 17: Environment Injection
+* **Objective:** Run a container that prints specific environment variables.
+* **Solution / Steps:**
+  ```bash
+  docker run --rm -e DB_HOST=localhost -e DB_PORT=5432 alpine sh -c "env | grep DB_"
+  ```
+  * **Expected Output:**
+    ```text
+    DB_HOST=localhost
+    DB_PORT=5432
+    ```
+
+---
+
+### Project 18: Resource Limit Lab
+* **Objective:** Run a container with strict memory boundaries.
+* **Solution / Steps:**
+  ```bash
+  docker run -d --name memory-limited -m 50m nginx
+  docker inspect memory-limited | grep -i memory
+  docker rm -f memory-limited
+  ```
+
+---
+
+### Project 19: Port Conflict Resolution
+* **Objective:** Handle a port conflict gracefully.
+* **Solution / Steps:**
+  1. Run container A on port 80:
+     ```bash
+     docker run -d --name web1 -p 80:80 nginx
+     ```
+  2. Try running container B on port 80 (will fail):
+     ```bash
+     docker run -d --name web2 -p 80:80 nginx  # Error!
+     ```
+  3. Fix by mapping to a different host port:
+     ```bash
+     docker run -d --name web2 -p 8081:80 nginx  # Success!
+     ```
+  4. Cleanup: `docker rm -f web1 web2`.
+
+---
+
+### Project 20: The Zombie Hunter
+* **Objective:** Clean up dangling items.
+* **Solution / Steps:**
+  1. Run and exit multiple containers to build up clutter:
+     ```bash
+     for i in {1..3}; do docker run --rm alpine echo "done $i"; done
+     ```
+  2. Run system prune to clean up:
+     ```bash
+     docker system prune -f
+     ```
+
+---
+
+### Project 21: Toolbox via Container
+* **Objective:** Use a containerized utility without local installation.
+* **Solution / Steps:**
+  1. Run `curl` via an alpine container:
+     ```bash
+     docker run --rm appropriate/curl https://icanhazip.com
+     ```
+     *(Alternative standard image: `curlimages/curl`)*
+
+---
+
+### Project 22: Persistence Proof
+* **Objective:** Prove data loss when a container is removed without volumes.
+* **Solution / Steps:**
+  1. Create a file inside a container:
+     ```bash
+     docker run --name temp-container alpine touch /data.txt
+     ```
+  2. Remove the container:
+     ```bash
+     docker rm temp-container
+     ```
+  3. Recreate/inspect: The file `data.txt` is completely gone because container layers are ephemeral. *(This sets up the requirement for Session 3: Volumes).*
+
+---
+
+### Project 23: Image Layer Deep-Dive
+* **Objective:** Analyze image layers using `docker history`.
+* **Solution / Steps:**
+  ```bash
+  docker history nginx --no-trunc
+  ```
+  * **Result:** Students can observe the individual instruction layers that were executed to build the official Nginx image.
+
+---
+
+### Project 24: The Log Collector
+* **Objective:** Extract and persist container logs to a host file.
+* **Solution / Steps:**
+  ```bash
+  docker run -d --name log-gen nginx
+  # Generate some traffic
+  curl localhost
+  # Save logs to host
+  docker logs log-gen > host-nginx.log
+  cat host-nginx.log
+  docker rm -f log-gen
+  ```
+
+---
+
+### Project 25: Capstone - The Docker Portfolio
+* **Objective:** Combine everything into a structured GitHub Repository.
+* **Solution / Steps:**
+  1. Initialize a Git repository locally:
+     ```bash
+     git init docker-fundamentals-portfolio
+     ```
+  2. Create folders `01-static-web-server` through `24-log-collector`, adding a short markdown notes file and terminal screenshots for each.
+  3. Write a comprehensive `README.md` pointing to each project folder.
+  4. Push to GitHub to complete the portfolio artifact.
+
+---
+
+Whenever you're ready, reply **"NEXT"** to proceed to **Session 2: Dockerfile and Multi-stage Builds!**
 
 **Please reply “NEXT” for Session 2: Dockerfile and Multi-stage Builds.**
