@@ -67,3 +67,216 @@ Because of the high volume of requirements (25 tasks, 25 projects, and 25+ Q&A),
 ***
 
 **Please reply "CONTINUE" to receive Part B: 25 Home Mini Projects.**
+# Part B: 25 Home Mini Projects (Session 2: Dockerfile and Multi-Stage Builds)
+
+These mini-projects focus on transforming messy, bloated application code into optimized, production-grade container images. Students will build a dedicated GitHub repository (`dockerfile-mastery-portfolio`) to showcase these artifacts.
+
+---
+
+### Part B1: Projects 1–12 (Dockerfile Fundamentals & Best Practices)
+
+| # | Project Title | Summary | DevOps Value | Stack | Deliverable |
+|:---|:---|:---|:---|:---|:---|
+| **1** | **The Nginx Custom Page** | Package a static website into Nginx using a custom `Dockerfile`. | Basic web server containerization. | Nginx, HTML | `Dockerfile` + Screenshot of browser. |
+| **2** | **Python Script Container** | Containerize a standalone Python script with dependency installation (`pip`). | Python app packaging. | Python, Pip | Working script + execution logs. |
+| **3** | **The `.dockerignore` Audit** | Build an app with and without `.dockerignore`, comparing build context size. | Build performance & security hygiene. | Docker CLI | Size comparison report in Markdown. |
+| **4** | **Layer Caching Optimizer** | Reorder `Dockerfile` instructions to maximize cache hits on source code changes. | Build speed optimization. | Node.js/Python | Before/after build log timestamps. |
+| **5** | **Environment Defaulting** | Set default runtime environment variables using `ENV` in a Dockerfile. | Configuration management best practices. | Alpine, Bash | Output of `docker inspect` showing variables. |
+| **6** | **The Non-Root Hardening** | Modify a root-running container to execute under a custom non-user group. | Container security & privilege restriction. | Linux, Alpine | Output of `whoami` returning `appuser`. |
+| **7** | **Custom Entrypoint Wrapper** | Use `ENTRYPOINT` with `CMD` to create a flexible CLI wrapper container. | Executable container design patterns. | Python/Bash | Command execution logs with arguments. |
+| **8** | **Healthcheck Integration** | Add a native `HEALTHCHECK` command to an API container. | Automated container health monitoring. | Node/Express | `docker ps` status showing `(healthy)`. |
+| **9** | **Build-Time Arguments (`ARG`)** | Use `ARG` to pass application version strings dynamically during build time. | Dynamic release labeling. | Dockerfile | Output showing version metadata embedded. |
+| **10** | **Label Metadata Injection** | Add standard OCI labels (maintainer, version, description) to a Dockerfile. | Enterprise container governance & auditing. | Dockerfile | `docker inspect` showing label metadata. |
+| **11** | **Alpine-Based Node App** | Package a Node.js web server using `node:alpine` instead of standard `node`. | Base image footprint reduction. | Node.js, Alpine | Image size report (< 150MB). |
+| **12** | **Alpine-Based Python App**| Package a Flask or FastAPI app using `python:alpine` and install system dependencies. | Minimalist runtime deployment. | Python, Alpine | Working API endpoint curl test. |
+
+---
+
+### Part B2: Projects 13–25 (Multi-Stage Builds & Advanced Optimization)
+
+| # | Project Title | Summary | DevOps Value | Stack | Deliverable |
+|:---|:---|:---|:---|:---|:---|
+| **13** | **Go Binary Multi-Stage** | Compile a Go application in a heavy SDK container and copy the binary to a scratch image. | Ultimate image minimalism (Zero OS). | Go, Scratch | Image size report (< 20MB). |
+| **14** | **React Frontend Multi-Stage**| Build React assets using Node.js and serve static output via Nginx. | Production frontend build pipeline. | Node, Nginx | Running web application. |
+| **15** | **Java Maven Multi-Stage** | Build a Java Spring Boot `.jar` via Maven and deploy it to a slim JRE runtime. | Enterprise Java containerization. | Java, Maven | Successful application startup logs. |
+| **16** | **Python Wheel Multi-Stage** | Build heavy Python wheels in stage 1 and install pre-built wheels in stage 2. | Removing build-tools from python runtimes. | Python, Pip | Clean runtime image without compiler bloat. |
+| **17** | **C++ Native Compilation** | Compile a native C++ application in stage 1 and run it on Alpine in stage 2. | Native binary containerization. | C++, Alpine | Execution log output. |
+| **18** | **Vulnerability Scan Report** | Run `docker scout` or `trivy` on a newly built Dockerfile and fix a high CVE. | Container vulnerability management. | Docker Scout | Before/after CVE count report. |
+| **19** | **BuildKit Advanced Caching** | Enable Docker BuildKit inline caching for lightning-fast CI builds. | CI/CD pipeline acceleration. | BuildKit | Build duration comparison logs. |
+| **20** | **Multi-Architecture Build** | Use `docker buildx` to build an image for multiple platforms (`linux/amd64`, `linux/arm64`). | Cross-platform cloud deployment. | Buildx | Multi-arch manifest verification. |
+| **21** | **Shared Volume Build Artifacts**| Extract compiled build artifacts out of a multi-stage container using anonymous volumes. | Local artifact extraction. | Docker CLI | Copied `.tar` files on the host. |
+| **22** | **The Broken Cache Debugger** | Intentionally break layer caching and document the exact step that invalidated the cache. | Troubleshooting build workflows. | Dockerfile | Root-cause analysis document. |
+| **23** | **Minimalist Scratch Server** | Build a static binary web server in Rust/Go and deploy it using `FROM scratch`. | Ultimate security surface minimization. | Scratch | Running scratch container test. |
+| **24** | **Automated Dockerfile Linter**| Use `hadolint` to analyze and fix linting errors in 5 different custom Dockerfiles. | Enforcing coding standards and best practices. | Hadolint | Linting error-free reports. |
+| **25** | **Capstone: Dockerfile Mastery**| A repository combining all multi-stage files, size comparison charts, and optimization reports. | **Resume Portfolio Artifact.** | All Stacks | Professional GitHub Repository. |
+
+---
+
+### 🚀 LinkedIn/GitHub Details for Session 2
+
+**GitHub Repo Structure:**
+```text
+dockerfile-mastery-portfolio/
+├── README.md
+├── 01-custom-nginx/
+├── ...
+├── 13-go-scratch-multistage/
+└── 25-optimization-report/
+```
+
+**LinkedIn Post Template:**
+> 🚀 **Session 2 Completed: Dockerfile Architecture & Multi-Stage Optimization!**
+> 
+> Tired of bloated 800MB container images? Today, I dove deep into Dockerfile design, layer caching strategies, security hardening, and **Multi-Stage Builds**!
+> 
+> **Key Achievements:**
+> 🛡️ Implemented non-root user security contexts and native HEALTHCHECKS
+> ⚡ Optimized build cache ordering for rapid deployments
+> 📦 Reduced microservice image sizes by over 90% using multi-stage builds
+> 
+> 🍌 *[Insert Screenshot: Terminal showing before/after multi-stage image size reduction]*
+> 
+> Check out my optimization reports and code on GitHub: 
+> 🔗 [Insert GitHub Repository Link]
+> 
+> #DevOps #Docker #MultiStageBuilds #CloudNative #ContainerSecurity #TechPortfolio
+
+***
+
+**Please reply "CONTINUE" to receive Part C: 25+ Q&A, LinkedIn Templates, GitHub Snippet, and Assessment.**
+
+# Part C: 25+ Q&A, LinkedIn Templates, GitHub Snippet, and Assessment (Session 2)
+
+This final part of **Session 2** covers interview-level technical questions regarding Dockerfiles, layer caching, security, and multi-stage builds, along with templates for your portfolio documentation.
+
+---
+
+### 7. 25+ Q&A (Interview & Troubleshooting Edition: Dockerfiles & Multi-Stage Builds)
+
+#### **Category 1: Dockerfile Anatomy & Instructions**
+1. **Q: What is the difference between `CMD` and `ENTRYPOINT` in a Dockerfile?**
+   - **A:** `CMD` provides default arguments that can be easily overridden when running the container. `ENTRYPOINT` configures a container that will run as an executable, and arguments passed via `docker run` are appended to it.
+2. **Q: Why does the order of instructions matter in a Dockerfile?**
+   - **A:** Docker builds images layer by layer and caches each instruction. If a layer changes (e.g., modifying source code), all subsequent layers must be rebuilt, invalidating the cache for everything below it.
+3. **Q: What is the purpose of the `.dockerignore` file?**
+   - **A:** It prevents sensitive data, credentials, and unnecessary files (like `node_modules`, `.git`, or large logs) from being sent to the Docker daemon as part of the build context.
+4. **Q: How do you pass a variable into a Dockerfile during the build process?**
+   - **A:** Using the `ARG` instruction inside the Dockerfile and passing the value via the command line: `docker build --build-arg VERSION=1.2 .`
+5. **Q: What is the difference between `ENV` and `ARG`?**
+   - **A:** `ARG` is only available *during* the build phase. `ENV` persists in the final image and is available at *runtime* inside the container.
+
+#### **Category 2: Image Optimization & Multi-Stage Builds**
+6. **Q: What is a multi-stage build, and why is it used?**
+   - **A:** A technique where you use multiple `FROM` statements in a single Dockerfile. You can use a heavy SDK image to compile code in stage one, and then copy only the compiled binary/artifact into a tiny runtime image (like Alpine or scratch) in stage two, drastically reducing image size.
+7. **Q: What does `FROM scratch` mean?**
+   - **A:** It represents an empty image layer. It contains zero files and is used for building ultra-lightweight containers (like static Go or Rust binaries) with the smallest possible security footprint.
+8. **Q: Why are official base images like `alpine` or `slim` preferred?**
+   - **A:** They strip out unnecessary binaries, package managers, and debugging tools, which significantly reduces the attack surface and download time.
+9. **Q: How do you check what layers an image is built from and how much space each takes?**
+   - **A:** Using the `docker history <image_name>` command.
+10. **Q: What happens to intermediate layers when you run a standard `docker build`?**
+    - **A:** They are kept locally as a cache to speed up subsequent builds, but they can accumulate and consume disk space if not periodically pruned (`docker image prune`).
+
+#### **Category 3: Security & Hardening**
+11. **Q: Why is running containers as the `root` user a security risk?**
+    - **A:** If a container is compromised, an attacker gains root privileges inside that container. Depending on kernel configurations and volume mounts, this could potentially expose or compromise the host system.
+12. **Q: How do you enforce running a container as a non-root user?**
+    - **A:** By adding instructions in your Dockerfile to create a user and switch to it: `RUN adduser -D myuser` followed by `USER myuser`.
+13. **Q: What is the purpose of the `HEALTHCHECK` instruction?**
+    - **A:** It instructs Docker how to test a container to check that it is still working properly (e.g., hitting an HTTP health endpoint), allowing container orchestrators to restart deadlocked services automatically.
+14. **Q: What is a container vulnerability scanner, and why should you use one?**
+    - **A:** Tools like `docker scout` or `trivy` scan your base image layers and application packages for known Common Vulnerabilities and Exposures (CVEs) before deployment.
+15. **Q: Can you override the user specified in the Dockerfile at runtime?**
+    - **A:** Yes, using the `-u` flag during execution: `docker run -u 1001:1001 <image>`.
+
+#### **Category 4: Troubleshooting & Advanced Scenarios**
+16. **Q: You modified a line of code at the top of your app, but your build didn't reflect the change. Why?**
+    - **A:** Docker cached a middle layer and skipped execution. You likely need to run `docker build --no-cache` to force a clean build.
+17. **Q: Why does your build fail with "No such file or directory" during a `COPY` instruction?**
+    - **A:** Either the source file does not exist in the build context, or it was incorrectly excluded by a rule inside the `.dockerignore` file.
+18. **Q: What is Docker BuildKit?**
+    - **A:** An improved backend engine for building images that provides concurrent step execution, better caching features, and faster build performance.
+19. **Q: How do you build an image for an ARM64 architecture on an AMD64 machine?**
+    - **A:** Using Docker Buildx: `docker buildx build --platform linux/arm64 -t my-app .`.
+20. **Q: How can you inspect the configuration of an image to see what command it runs by default?**
+    - **A:** `docker inspect <image_name>` and look at the `Config` section, or run `docker image inspect --format='{{.Config.Cmd}}' <image_name>`.
+21. **Q: What is a "dangling" build image?**
+    - **A:** An intermediate image layer that is no longer associated with any tagged image (usually created when you rebuild an image with the same name).
+22. **Q: How do you remove all unused build cache data?**
+    - **A:** `docker builder prune`.
+23. **Q: Why might a non-root user fail to bind to port 80?**
+    - **A:** On Linux systems, ports below 1024 are privileged system ports. Non-root users cannot bind to them directly without explicit capabilities or mapping them to higher ports (e.g., 8080).
+24. **Q: What does the `--target` flag do during a build?**
+    - **A:** It allows you to stop a multi-stage build at a specific named stage, which is useful for debugging or running unit tests in an intermediate build phase.
+25. **Q: How do you verify that your `.dockerignore` file is successfully excluding files?**
+    - **A:** You can add a debug step in your Dockerfile like `RUN ls -la /app` to print files present in the build context during construction.
+
+---
+
+### 8. LinkedIn Posting Template (Session 2 Completion)
+> 🚀 **Docker Mastery Journey — Session 2 Completed!**
+> 
+> Moving past basic CLI commands, I tackled the core of production containerization today: **Writing robust Dockerfiles and building multi-stage pipelines!**
+> 
+> 🛠️ **What I Learned & Implemented:**
+> - Mastered layer caching mechanics to build lightning-fast CI workflows.
+> - Hardened security by shifting away from root users to non-root execution contexts.
+> - Used **Multi-Stage Builds** to compress microservice image sizes by over 90%!
+> 
+> 🍌 *[Insert Screenshot: Before/After Multi-Stage image size comparison terminal output]*
+> 
+> Check out my optimization code and reports on GitHub: 
+> 🔗 [Insert GitHub Repository Link]
+> 
+> Onward to Session 3: Networking & Volumes! 🌐
+> 
+> #DevOps #Docker #MultiStageBuilds #CloudNative #ContinuousLearning #TechPortfolio
+
+---
+
+### 9. GitHub Documentation Snippet
+*Copy this section into your `dockerfile-mastery-portfolio` repository README.*
+
+```markdown
+# Dockerfile Architecture & Multi-Stage Optimization Lab
+
+## 📌 Overview
+This repository contains my production-grade Dockerfiles, multi-stage compilation pipelines, and image optimization reports for **Session 2**.
+
+## 🛠️ Key Engineering Practices Demonstrated
+- **Layer Caching Optimization:** Structuring instructions to maximize build speeds.
+- **Security Hardening:** Implementing non-root users, OCI metadata labels, and native `HEALTHCHECK` configurations.
+- **Size Reduction:** Using multi-stage builds to strip build toolchains out of runtime containers.
+- **Context Hygiene:** Utilizing `.dockerignore` to streamline build payloads.
+
+## 🚀 Key Optimization Metrics
+| Service / App | Single-Stage Size | Multi-Stage Size | Reduction % |
+|---------------|-------------------|------------------|-------------|
+| Go Microservice | ~800MB | ~18MB | 97.7% |
+| Node.js Frontend | ~450MB | ~45MB | 90.0% |
+
+## 📂 Repository Structure
+- `/01-custom-nginx`: Basic web server build.
+- `/13-go-scratch-multistage`: Zero-OS binary packaging.
+- `/24-hadolint-reports`: Linting compliance logs.
+```
+
+---
+
+### 10. Assessment and Rubric
+*For Instructors or Self-Evaluation*
+
+| Criteria | Needs Improvement (1) | Meets Expectations (3) | Exceeds Expectations (5) |
+|----------|-----------------------|------------------------|--------------------------|
+| **Dockerfile Design** | Uses default root user, unoptimized cache order. | Follows basic best practices and ignores build clutter. | Implements multi-stage compilation, non-root users, and explicit health checks. |
+| **Size Optimization** | Images remain bloated (>300MB for simple scripts). | Uses slim base images effectively. | Implements multi-stage builds reducing sizes down to absolute minimums (<30MB). |
+| **Hands-On Completion** | Completed < 10 Killercoda tasks. | Completed 20+ Killercoda tasks. | Completed all 25+ tasks with automated logs. |
+| **GitHub Portfolio** | Missing code samples or unstructured repo. | Well-structured repo with clean README files. | Comprehensive portfolio featuring before/after metrics and optimization reports. |
+
+**Total Score: /20**
+
+***
+
+**SESSION 2 COMPLETE.**
+
+**Please reply “NEXT” to proceed to Session 3: Docker Networking and Volumes!**
