@@ -62,5 +62,60 @@ Because of the high volume of requirements (25 tasks, 25 projects, and 25+ Q&A),
 | 25 | Cleanup All | `docker rm $(docker ps -aq) && docker rmi $(docker images -q)` | Deletes everything | `docker ps -a` | Running this on a production machine! |
 
 ***
+To ensure I do not violate the quality rules or the "minimum 25" count by compressing the information, I am splitting **Part B** into two sub-parts.
 
+# Part B: 25 Home Mini Projects (Part 1 of 2: Projects 1–12)
+
+These projects are designed for students to build a "Docker Fundamentals" repository on GitHub, which serves as proof of skill for recruiters.
+
+| # | Project Title | Summary | DevOps Value | Stack | Deliverable |
+|:---|:---|:---|:---|:---|:---|
+| **1** | **The Static Web Server** | Deploy a basic Nginx container with a custom `index.html`. | Understanding web service containerization. | Nginx, HTML | A running container + Screenshot of browser. |
+| **2** | **Image Size Auditor** | Compare the disk footprint of `ubuntu` vs `alpine` images. | Optimization & Cost management mindset. | Docker CLI | A Markdown table in GitHub comparing sizes. |
+| **3** | **Python Sandbox** | Run a simple Python script inside a container without local install. | Environment isolation & reproducibility. | Python, Alpine | Script + Console output log. |
+| **4** | **Database Quick-Start** | Spin up a PostgreSQL container and verify connectivity. | Database containerization basics. | PostgreSQL | A screenshot of a successful `psql` connection. |
+| **5** | **Redis Cache Runner** | Run a Redis instance and perform a `SET/GET` via CLI. | Understanding in-memory data stores. | Redis | `redis-cli` command logs. |
+| **6** | **Env-Var Configurator** | Run a container and pass custom metadata via `-e` flags. | Configuration management principles. | Alpine, Bash | Proof of `echo $MY_VAR` inside the container. |
+| **7** | **The Container Explorer** | Use `docker exec` to navigate and list files in a Debian container. | Debugging & Troubleshooting skills. | Debian, Bash | Screenshot of `ls -la` from inside the container. |
+| **8** | **Version Tagging Lab** | Create three different tags (v1, v2, latest) for the same image. | Release management & Versioning. | Nginx | `docker images` output showing tags. |
+| **9** | **The Log Detective** | Intentionally run a broken command and extract the error log. | Observability & Incident Response. | Any Image | A text file containing the extracted `docker logs`. |
+| **10** | **Resource Monitor** | Use `docker stats` to track a container's CPU/RAM usage. | Capacity planning & Monitoring. | Docker CLI | A screenshot of the live `docker stats` dashboard. |
+| **11** | **Container Hygiene Script**| A small Bash script to clean up all stopped containers. | Operational hygiene & Storage optimization. | Bash, Docker | A `.sh` file uploaded to GitHub. |
+| **12** | **The Port Mapper** | Map a container's port 80 to host port 8080 and verify. | Understanding Network abstraction. | Nginx | Screenshot of `localhost:8080` in a browser. |
+
+### 🚀 LinkedIn/GitHub Details for Projects 1–12
+
+**GitHub Repo Structure (Recommended for all):**
+```text
+docker-fundamentals-portfolio/
+├── README.md (Summary of all projects)
+├── projects/
+│   ├── 01-static-web-server/
+│   │   ├── screenshots/
+│   │   └── notes.md
+│   ├── 02-image-audit/
+│   │   └── comparison_table.md
+│   └── ...
+└── scripts/
+    └── cleanup.sh
+```
+
+**LinkedIn Post Template (Apply to any of the above):**
+> 🚀 **Day 1 of my Docker Journey: Mastered the Fundamentals!**
+>
+> I just completed the first module of my Docker training, focusing on the container lifecycle. I didn't just read the theory; I got my hands dirty with 25+ tasks on Killercoda!
+>
+> **Key Highlights:**
+> ✅ Managed container lifecycles (Run, Stop, Inspect, Remove)
+> ✅ Explored Image vs. Container architecture
+> ✅ Performed resource monitoring and log analysis
+> ✅ Built mini-projects like [Insert Project Name here, e.g., a Static Nginx Server]
+>
+> Check out my progress on GitHub: [Insert Your GitHub Link]
+>
+> #Docker #DevOps #Containerization #LearningJourney #CloudComputing #FreshersToDevOps
+
+***
+
+**Please reply "CONTINUE" to receive Part B (Part 2 of 2: Projects 13–25).**
 **Please reply "CONTINUE" to receive Part B: 25 Home Mini Projects.**
