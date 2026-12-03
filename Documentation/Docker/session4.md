@@ -67,3 +67,217 @@ Because of the high volume of requirements (25 tasks, 25 projects, and 25+ Q&A),
 ***
 
 **Please reply "CONTINUE" to receive Part B: 25 Home Mini Projects.**
+# Part B: 25 Home Mini Projects (Session 4: Docker Compose, Docker Hub, and AWS ECR)
+
+These mini-projects focus on multi-container orchestration with Docker Compose, environment configuration, and pushing/pulling artifacts to public and private cloud registries (Docker Hub & AWS ECR). Students will build a dedicated GitHub repository (`docker-orchestration-registry-portfolio`) to showcase these artifacts.
+
+---
+
+### Part B1: Projects 1–12 (Docker Compose Orchestration)
+
+| # | Project Title | Summary | DevOps Value | Stack | Deliverable |
+|:---|:---|:---|:---|:---|:---|
+| **1** | **Single Service Compose** | Deploy an Nginx server using a basic `docker-compose.yml` file. | Introduction to declarative infrastructure. | Nginx, Compose | `docker-compose.yml` + Terminal logs. |
+| **2** | **Two-Tier Web & DB Stack** | Spin up an Nginx web server and a PostgreSQL database in a single stack. | Multi-container dependency orchestration. | Nginx, Postgres, Compose | Running container stack proof. |
+| **3** | **Environment File Injection** | Pass database passwords and ports securely using an external `.env` file. | Twelve-Factor App configuration management. | Compose, `.env` | `.env` template and compose file. |
+| **4** | **Custom Network Compose** | Define a custom bridge network inside `docker-compose.yml` for isolated communication. | Declarative networking. | Compose, Networks | `docker network ls` confirmation. |
+| **5** | **Named Volume Persistence** | Configure named volumes in Compose to ensure database data survives `compose down`. | Persistent data management in Compose. | Postgres, Volumes | Volume verification after stack teardown. |
+| **6** | **Build Context Compose** | Build a custom local Dockerfile directly inside a Compose service definition. | Integrated local build pipelines. | Dockerfile, Compose | Successful build and run log. |
+| **7** | **Depends_On Health Ordering** | Use `depends_on` with condition checks to start the database before the API service. | Startup race condition prevention. | Compose | Startup sequence logs. |
+| **8** | **Scale Service Instances** | Scale a worker service to 3 replicas using `docker compose up -d --scale worker=3`. | Horizontal scaling basics. | Compose | `docker compose ps` showing 3 instances. |
+| **9** | **Compose Log Aggregation** | Tail logs across all services simultaneously using `docker compose logs -f`. | Centralized debugging. | Compose | Log output screenshot. |
+| **10** | **Override File Pattern** | Use `docker-compose.override.yml` to inject development settings over production defaults. | Multi-environment configuration management. | Compose | Config inspection output. |
+| **11** | **Resource Limits in Compose**| Enforce CPU and memory limits per service inside the compose file. | Resource governance. | Compose | `docker stats` verification. |
+| **12** | **Compose Troubleshooting Lab**| Intentionally break a compose file syntax/dependency and document the fix. | Incident response. | Compose | Markdown troubleshooting report. |
+
+---
+
+### Part B2: Projects 13–25 (Docker Hub, AWS ECR & Cloud Registries)
+
+| # | Project Title | Summary | DevOps Value | Stack | Deliverable |
+|:---|:---|:---|:---|:---|:---|
+| **13** | **Docker Hub Authentication**| Authenticate local Docker client with Docker Hub securely using Access Tokens. | Registry authentication security. | Docker Hub | Successful login confirmation log. |
+| **14** | **Tag & Push to Docker Hub** | Tag a local image with your Docker Hub username and push it to a public repository. | Public artifact publishing. | Docker Hub | Public repo link & push logs. |
+| **15** | **Pull & Run from Hub** | Pull your pushed image from Docker Hub onto a fresh machine and run it. | End-to-end artifact verification. | Docker Hub | Running container verification. |
+| **16** | **Semantic Version Tagging** | Tag an image with multiple versions (`v1.0.0`, `v1`, `latest`) and push all tags. | Release management & versioning. | Docker Hub | Hub repository tags dashboard screenshot. |
+| **17** | **AWS ECR Auth Simulation** | Simulate or execute AWS ECR login using `aws ecr get-login-password`. | Cloud registry authentication. | AWS ECR, AWS CLI | Auth success token generation log. |
+| **18** | **Create ECR Repository** | Create a private AWS ECR repository using the AWS CLI (`aws ecr create-repository`). | Infrastructure-as-Code registry setup. | AWS ECR | CLI JSON response output. |
+| **19** | **Tag for AWS ECR** | Re-tag a local image to match the full ECR registry URI schema. | Cloud deployment preparation. | AWS ECR | `docker images` showing ECR URI tag. |
+| **20** | **Push to AWS ECR** | Push the production image layers up to your private AWS ECR repository. | Cloud artifact publishing. | AWS ECR | Successful push layer transfer log. |
+| **21** | **Pull from AWS ECR** | Pull the production image down from AWS ECR to verify retrieval permissions. | Secure deployment validation. | AWS ECR | Local `docker images` entry. |
+| **22** | **Compose with Registry Images**| Configure a `docker-compose.yml` to pull pre-built images directly from Docker Hub / ECR. | Cloud-native deployment orchestration. | Compose, ECR | Running stack pulling from cloud registry. |
+| **23** | **Image Digest Inspection** | Inspect and document the immutable SHA256 content digest of a pushed registry image. | Supply chain security & immutability. | Docker CLI | Digest inspection log. |
+| **24** | **Registry Cleanup Automation**| Write a script to clean up local images and remove untagged remote repository tags. | Storage hygiene. | Bash | Executable cleanup script. |
+| **25** | **Capstone: The Complete Pipeline**| A repository containing a multi-service Compose app, custom Dockerfile, and ECR push scripts. | **Resume Portfolio Artifact.** | All Stacks | Professional GitHub Repository. |
+
+---
+
+### 🚀 LinkedIn/GitHub Details for Session 4
+
+**GitHub Repo Structure:**
+```text
+docker-orchestration-registry-portfolio/
+├── README.md
+├── 02-two-tier-compose/
+├── ...
+├── 20-ecr-push-pipeline/
+└── 25-capstone-complete-pipeline/
+```
+
+**LinkedIn Post Template:**
+> 🚀 **Docker Mastery Journey — Session 4 Completed! (Course Finished!)**
+> 
+> I have officially completed my intensive Docker training course! In today's final session, I mastered multi-container orchestration and cloud registries!
+> 
+> **Key Achievements:**
+> 🐳 Authored declarative `docker-compose.yml` stacks with `.env` secrets and persistent volumes.
+> 📦 Authenticated, tagged, and published production images to **Docker Hub**.
+> ☁️ Created repositories, pushed, and pulled secure container artifacts using **AWS ECR**.
+> 
+> 🍌 *[Insert Screenshot: Terminal showing successful `docker compose up` and ECR push logs]*
+> 
+> Check out my complete orchestration portfolio on GitHub: 
+> 🔗 [Insert GitHub Repository Link]
+> 
+> #DevOps #Docker #DockerCompose #AWSECR #CloudNative #TechPortfolio #JobReady
+
+***
+
+**Please reply "CONTINUE" to receive Part C: 25+ Q&A, LinkedIn Templates, GitHub Snippet, and Assessment.**
+
+# Part C: 25+ Q&A, LinkedIn Templates, GitHub Snippet, and Assessment (Session 4)
+
+This final part of **Session 4** covers interview-level technical questions regarding Docker Compose, environment secrets management, Docker Hub, and AWS ECR workflows, along with templates for your final course completion documentation.
+
+---
+
+### 7. 25+ Q&A (Interview & Troubleshooting Edition: Compose & Registries)
+
+#### **Category 1: Docker Compose Architecture & Syntax**
+1. **Q: What is Docker Compose, and what problem does it solve?**
+   - **A:** Docker Compose is a tool for defining and running multi-container Docker applications. It allows you to manage multi-service architectures (networking, volumes, environment variables) declaratively using a single YAML file (`docker-compose.yml`), eliminating complex manual multi-step shell commands.
+2. **Q: What is the difference between `docker compose up` and `docker compose start`?**
+   - **A:** `docker compose up` creates and starts containers (building images if necessary) based on the compose configuration. `docker compose start` only starts containers that have *already* been created but are currently stopped.
+3. **Q: What does the `depends_on` instruction do in a Compose file?**
+   - **A:** It defines service startup and shutdown dependencies, ensuring that dependent services (like an API) are started after foundational services (like a database) are initiated. *(Note: In modern Compose, use condition checks like `service_healthy` to wait until the service is fully ready).*
+4. **Q: How do you scale a service instance in Docker Compose?**
+   - **A:** Using the `--scale` flag during execution: `docker compose up -d --scale worker=3`.
+5. **Q: What is the purpose of the `docker-compose.override.yml` file?**
+   - **A:** Docker Compose automatically reads this file to merge or override configurations over the default `docker-compose.yml`, which is ideal for injecting local development settings without modifying production configurations.
+
+#### **Category 2: Environment Configuration & Secrets**
+6. **Q: How do you pass environment variables from an external file into a Compose stack?**
+   - **A:** By placing an `.env` file in the same directory as the Compose file, or by explicitly declaring `env_file: .env` under a service definition.
+7. **Q: What is the syntax for referencing an environment variable inside a `docker-compose.yml` file?**
+   - **A:** Using shell-style interpolation: `${VARIABLE_NAME}` or `${VARIABLE_NAME:-default_value}`.
+8. **Q: Why should you avoid hardcoding database passwords directly inside a `docker-compose.yml` file?**
+   - **A:** Hardcoding secrets in plaintext YAML files exposes sensitive credentials if the repository is pushed to public or unencrypted version control systems. They should always be injected via `.env` files or secure secret managers.
+9. **Q: How do you verify the final resolved configuration of your Compose file?**
+   - **A:** Running `docker compose config` parses the YAML file, evaluates environment variables, and prints the complete merged configuration.
+10. **Q: What command stops a Compose stack *and* deletes its associated named volumes?**
+    - **A:** `docker compose down -v` (or `--volumes`).
+
+#### **Category 3: Docker Hub & Image Publishing**
+11. **Q: How do you authenticate your local Docker CLI with Docker Hub from the terminal?**
+    - **A:** Using `docker login` (it is strongly recommended to use a Docker Hub Personal Access Token instead of your plaintext account password).
+12. **Q: What naming convention must you follow when tagging a local image for pushing to Docker Hub?**
+    - **A:** The tag must start with your Docker Hub username or organization prefix: `<docker_hub_username>/<repository_name>:<tag>`.
+13. **Q: How do you push a tagged image to Docker Hub?**
+    - **A:** `docker push <docker_hub_username>/<repository_name>:<tag>`
+14. **Q: What is an image digest, and why is it important for security?**
+    - **A:** An image digest is a unique cryptographic SHA256 hash representing the exact content of an image layer manifest. Pinning images by digest guarantees immutability, ensuring that downstream deployments always run the exact same code even if a tag (like `latest`) is overwritten.
+15. **Q: Can you host private repositories on Docker Hub?**
+    - **A:** Yes, Docker Hub supports both public and private repositories, though private repositories may require specific plan tiers or access controls.
+
+#### **Category 4: AWS Elastic Container Registry (ECR)**
+16. **Q: What is AWS ECR?**
+    - **A:** Amazon Elastic Container Registry (ECR) is a fully managed, highly secure private Docker container registry hosted by AWS that makes it easy to store, manage, and deploy container images.
+17. **Q: How do you authenticate your Docker client with AWS ECR?**
+    - **A:** By generating an auth token via the AWS CLI and piping it into Docker login:
+      `aws ecr get-login-password --region <region> | docker login --username AWS --password-stdin <aws_account_id>.dkr.ecr.<region>.amazonaws.com`
+18. **Q: How long do AWS ECR authentication tokens last before expiring?**
+    - **A:** AWS ECR auth tokens expire after **12 hours**, requiring re-authentication before pushing or pulling images.
+19. **Q: What is the URL structure of an AWS ECR repository?**
+    - **A:** `<aws_account_id>.dkr.ecr.<region>.amazonaws.com/<repository_name>:<tag>`
+20. **Q: How do you create a new ECR repository using the AWS CLI?**
+    - **A:** `aws ecr create-repository --repository-name <repo_name> --region <region>`
+21. **Q: What IAM permissions are required to push images to AWS ECR?**
+    - **A:** The IAM user or role requires permissions such as `ecr:GetAuthorizationToken`, `ecr:BatchCheckLayerAvailability`, `ecr:CompleteLayerUpload`, `ecr:UploadLayerPart`, and `ecr:PutImage`.
+
+#### **Category 5: Troubleshooting & Scenarios**
+22. **Q: You run `docker compose up`, and a service fails because it cannot connect to a database. What is the likely cause?**
+    - **A:** The database service is either still initializing or lacks a proper `depends_on` health condition check, causing the API container to attempt connection before the database is ready.
+23. **Q: You try to push an image to Docker Hub, but get a "denied: requested access to the resource is denied" error. Why?**
+    - **A:** You either forgot to run `docker login`, your auth token expired, or you are trying to push to a namespace/username that you do not own.
+24. **Q: An AWS ECR `docker push` fails with an invalid repository name error. What went wrong?**
+    - **A:** The local image tag does not match the precise 12-digit AWS account ID, correct region, or repository name configured in ECR.
+25. **Q: How do you clean up all local containers, networks, and orphaned volumes created by a Compose stack?**
+    - **A:** `docker compose down --volumes --remove-orphans`
+
+---
+
+### 8. LinkedIn Posting Template (Course Completion)
+> 🎓 **I am officially a Job-Ready Docker User! Course Completed!**
+> 
+> Today, I successfully finished my comprehensive DevOps Docker training course! Over 4 intensive sessions, I transitioned from basic CLI commands to production-grade container orchestration.
+> 
+> **What I Mastered Across the Course:**
+> 🛠️ **Session 1:** Container lifecycles, CLI mastery, and resource monitoring.
+> 🏗️ **Session 2:** Production Dockerfiles, layer caching, security hardening, and **Multi-Stage Builds** (reducing image sizes by 90%+).
+> 🌐 **Session 3:** Custom bridge networks, container DNS discovery, Named Volumes, and Bind Mounts.
+> 🐳 **Session 4:** Multi-container orchestration via **Docker Compose**, environment secrets, and cloud publishing to **Docker Hub** & **AWS ECR**.
+> 
+> I've documented all my code, labs, and 10 major capstone projects in my GitHub repository!
+> 
+> 🔗 **Check out my portfolio:** [Insert Your GitHub Portfolio Link]
+> 
+> Ready for the next step in my DevOps journey! 🚀
+> 
+> #DevOps #Docker #DockerCompose #AWSECR #CloudNative #TechPortfolio #JobReady #ContinuousLearning
+
+---
+
+### 9. GitHub Documentation Snippet
+*Copy this final section into your main course portfolio repository `README.md`.*
+
+```markdown
+# DevOps Docker Training & Capstone Portfolio
+
+## 📌 Overview
+This repository houses my complete labs, mini-projects, and enterprise capstones completed during my intensive **Docker & Containerisation Training Course**. 
+
+## 🗺️ Course Modules Completed
+1. **Module 1: Docker Fundamentals** — CLI lifecycle management, image architecture, and resource monitoring.
+2. **Module 2: Dockerfiles & Multi-Stage Builds** — Optimization, layer caching, non-root security, and scratch deployments.
+3. **Module 3: Networking & Volumes** — Custom bridge networks, container DNS discovery, named volumes, and bind mounts.
+4. **Module 4: Orchestration & Registries** — Declarative multi-container stacks via Docker Compose, Docker Hub, and AWS ECR publishing.
+
+## 🏆 Major Capstone Projects Included
+- Three-Tier Production Stack (Node.js + PostgreSQL + Redis)
+- Zero-OS Go Microservice (`FROM scratch`)
+- Enterprise Java Spring Boot Network Segmentation
+- Self-Healing Architecture with Native HEALTHCHECKs
+- Disaster Recovery Automated Backup Engine
+- Ultimate Production Cloud Deployment Masterpiece
+
+## 🚀 Author
+- **Name:** [Your Name]
+- **Role:** DevOps Engineer / Cloud Native Practitioner
+```
+
+---
+
+### 10. Assessment and Rubric (Final Course Evaluation)
+*For Instructors or Final Self-Evaluation*
+
+| Criteria | Needs Improvement (1) | Meets Expectations (3) | Exceeds Expectations (5) |
+|----------|-----------------------|------------------------|--------------------------|
+| **Compose Orchestration** | Struggles to write YAML; relies on manual single-container runs. | Authors working multi-service Compose files with basic `.env` secrets. | Implements health-check conditions, service scaling, override patterns, and multi-network topologies. |
+| **Cloud Registry Workflows** | Cannot push/pull images; unfamiliar with ECR/Hub auth. | Successfully tags and pushes images to Docker Hub and AWS ECR. | Implements immutable image digest pinning, multi-arch builds, and automated registry release pipelines. |
+| **Overall Capstone Quality** | Incomplete projects; unstructured repositories. | Well-organized repository with clean README documentation. | Production-grade codebases featuring hardened multi-stage Dockerfiles, persistent named volumes, and professional portfolio updates. |
+
+**Final Course Score: /15**
+
+***
+
+**COURSE COMPLETE.** You are now fully equipped with job-ready Docker skills, a robust GitHub portfolio, and LinkedIn-ready project showcases! 🚀
