@@ -279,4 +279,303 @@ This repository contains my production-grade Dockerfiles, multi-stage compilatio
 
 **SESSION 2 COMPLETE.**
 
-**Please reply “NEXT” to proceed to Session 3: Docker Networking and Volumes!**
+Here are the reference solutions, implementation steps, and code snippets for **all 25 mini-projects** from Session 2 (Dockerfile and Multi-Stage Builds). You can use these keys to grade submissions or share them as reference implementations.
+
+---
+
+### Project 1: The Nginx Custom Page
+* **Objective:** Package a static website into Nginx using a custom `Dockerfile`.
+* **Solution / Steps:**
+  1. Create `index.html`: `<h1>Welcome to My Dockerfile Lab</h1>`
+  2. Create `Dockerfile`:
+     ```dockerfile
+     FROM nginx:alpine
+     COPY index.html /usr/share/nginx/html/index.html
+     ```
+  3. Build and run: `docker build -t custom-nginx . && docker run -d -p 8080:80 custom-nginx`
+
+---
+
+### Project 2: Python Script Container
+* **Objective:** Containerize a standalone Python script with dependency installation.
+* **Solution / Steps:**
+  1. Create `app.py`: `import requests; print("Requests version:", requests.__version__)`
+  2. Create `requirements.txt`: `requests==2.31.0`
+  3. Create `Dockerfile`:
+     ```dockerfile
+     FROM python:3.9-slim
+     WORKDIR /app
+     COPY requirements.txt .
+     RUN pip install --no-cache-dir -r requirements.txt
+     COPY app.py .
+     CMD ["python", "app.py"]
+     ```
+  4. Build and run: `docker build -t py-script . && docker run --rm py-script`
+
+---
+
+### Project 3: The `.dockerignore` Audit
+* **Objective:** Compare build context sizes with and without `.dockerignore`.
+* **Solution / Steps:**
+  1. Create a dummy large log file in your workspace: `dd if=/dev/zero of=huge.log bs=1M count=50`
+  2. Create `.dockerignore` containing: `huge.log`
+  3. Create a basic Dockerfile and run `docker build -t audit-test .`. Observe how fast the build context transfer is compared to omitting the `.dockerignore`.
+
+---
+
+### Project 4: Layer Caching Optimizer
+* **Objective:** Maximize cache hits by reordering instructions.
+* **Solution / Steps:**
+  1. **Bad Order:** Copy source code *before* running `npm install` or `pip install` (invalidates package cache on every code change).
+  2. **Optimized Order:**
+     ```dockerfile
+     FROM node:18-alpine
+     WORKDIR /app
+     COPY package*.json ./
+     RUN npm install          # Cached unless package files change
+     COPY . .                  # Source code copied last
+     CMD ["npm", "start"]
+     ```
+
+---
+
+### Project 5: Environment Defaulting
+* **Objective:** Set default runtime environment variables using `ENV`.
+* **Solution / Steps:**
+  1. Create `Dockerfile`:
+     ```dockerfile
+     FROM alpine:3.19
+     ENV PORT=3000
+     ENV NODE_ENV=production
+     CMD ["sh", "-c", "echo Port is $PORT and Env is $NODE_ENV"]
+     ```
+  2. Build and test overriding: `docker build -t env-test . && docker run --rm -e PORT=8080 env-test`
+
+---
+
+### Project 6: The Non-Root Hardening
+* **Objective:** Execute container processes under a non-root user.
+* **Solution / Steps:**
+  1. Create `Dockerfile`:
+     ```dockerfile
+     FROM alpine:3.19
+     RUN adduser -D appuser
+     USER appuser
+     WORKDIR /home/appuser
+     CMD ["whoami"]
+     ```
+  2. Build and verify: `docker build -t secure-user . && docker run --rm secure-user` (Should output `appuser` instead of `root`).
+
+---
+
+### Project 7: Custom Entrypoint Wrapper
+* **Objective:** Create a flexible CLI wrapper container using `ENTRYPOINT` and `CMD`.
+* **Solution / Steps:**
+  1. Create `Dockerfile`:
+     ```dockerfile
+     FROM alpine:3.19
+     ENTRYPOINT ["ping", "-c"]
+     CMD ["3", "localhost"]
+     ```
+  2. Test default: `docker build -t ping-box . && docker run --rm ping-box`
+  3. Test override: `docker run --rm ping-box 1 8.8.8.8`
+
+---
+
+### Project 8: Healthcheck Integration
+* **Objective:** Add a native `HEALTHCHECK` instruction to an API container.
+* **Solution / Steps:**
+  1. Create `Dockerfile`:
+     ```dockerfile
+     FROM nginx:alpine
+     HEALTHCHECK --interval=5s --timeout=3s \
+       CMD wget --no-verbose --tries=1 http://localhost/ || exit 1
+     ```
+  2. Build, run, and check status using `docker ps`.
+
+---
+
+### Project 9: Build-Time Arguments (`ARG`)
+* **Objective:** Pass dynamic release versions using `ARG`.
+* **Solution / Steps:**
+  1. Create `Dockerfile`:
+     ```dockerfile
+     FROM alpine:3.19
+     ARG APP_VERSION=1.0.0
+     RUN echo "Building version: $APP_VERSION" > /version.txt
+     CMD ["cat", "/version.txt"]
+     ```
+  2. Build with custom arg: `docker build --build-arg APP_VERSION=2.5.0 -t arg-test . && docker run --rm arg-test`
+
+---
+
+### Project 10: Label Metadata Injection
+* **Objective:** Inject standard OCI metadata labels.
+* **Solution / Steps:**
+  1. Create `Dockerfile`:
+     ```dockerfile
+     FROM alpine:3.19
+     LABEL org.opencontainers.image.authors="devops-team@example.com"
+     LABEL org.opencontainers.image.version="1.0.0"
+     ```
+  2. Verify: `docker inspect --format='{{json .Config.Labels}}' <image_id>`
+
+---
+
+### Project 11: Alpine-Based Node App
+* **Objective:** Package a Node app using `node:alpine`.
+* **Solution / Steps:**
+  1. Use a standard mini Express app structure, and use `FROM node:18-alpine` in the Dockerfile.
+  2. Verify the final image size is well under 150MB via `docker images`.
+
+---
+
+### Project 12: Alpine-Based Python App
+* **Objective:** Package a Python app using `python:alpine` with necessary build dependencies.
+* **Solution / Steps:**
+  1. Create `Dockerfile`:
+     ```dockerfile
+     FROM python:3.9-alpine
+     WORKDIR /app
+     RUN apk add --no-cache gcc musl-dev
+     COPY requirements.txt .
+     RUN pip install --no-cache-dir -r requirements.txt
+     COPY . .
+     CMD ["python", "main.py"]
+     ```
+
+---
+
+### Project 13: Go Binary Multi-Stage
+* **Objective:** Compile Go in stage 1, copy binary to `scratch` in stage 2.
+* **Solution / Steps:**
+  1. Create `Dockerfile`:
+     ```dockerfile
+     FROM golang:1.21-alpine AS builder
+     WORKDIR /app
+     COPY main.go .
+     RUN go build -o myapp main.go
+
+     FROM scratch
+     COPY --from=builder /app/myapp /myapp
+     CMD ["/myapp"]
+     ```
+  2. Verify final image size is under 20MB.
+
+---
+
+### Project 14: React Frontend Multi-Stage
+* **Objective:** Build React assets via Node and serve via Nginx.
+* **Solution / Steps:**
+  1. Create `Dockerfile`:
+     ```dockerfile
+     FROM node:18-alpine AS builder
+     WORKDIR /app
+     COPY package*.json ./
+     RUN npm install
+     COPY . .
+     RUN npm run build
+
+     FROM nginx:alpine
+     COPY --from=builder /app/build /usr/share/nginx/html
+     ```
+
+---
+
+### Project 15: Java Maven Multi-Stage
+* **Objective:** Build a Spring Boot JAR via Maven and deploy to a slim JRE runtime.
+* **Solution / Steps:**
+  1. Create `Dockerfile`:
+     ```dockerfile
+     FROM maven:3.8.5-openjdk-17 AS builder
+     WORKDIR /app
+     COPY . .
+     RUN mvn clean package -DskipTests
+
+     FROM eclipse-temurin:17-jre-alpine
+     WORKDIR /app
+     COPY --from=builder /app/target/*.jar app.jar
+     CMD ["java", "-jar", "app.jar"]
+     ```
+
+---
+
+### Project 16: Python Wheel Multi-Stage
+* **Objective:** Compile heavy wheels in stage 1, install pre-built wheels in stage 2.
+* **Solution / Steps:**
+  1. Stage 1 installs compiler tools (`build-base`) and builds wheels (`pip wheel -r requirements.txt -w /wheels`).
+  2. Stage 2 copies wheels and installs them without needing the heavy build tools: `pip install --no-index --find-links=/wheels /wheels/*`.
+
+---
+
+### Project 17: C++ Native Compilation
+* **Objective:** Compile C++ in stage 1, run on Alpine in stage 2.
+* **Solution / Steps:**
+  1. Stage 1 (`gcc:latest`): `g++ -o app main.cpp`
+  2. Stage 2 (`alpine:3.19`): `COPY --from=builder /app/app /app`
+
+---
+
+### Project 18: Vulnerability Scan Report
+* **Objective:** Scan image using `docker scout` or `trivy`.
+* **Solution / Steps:**
+  1. Run command: `docker scout quickview <image_name>` or `trivy image <image_name>`.
+  2. Document vulnerabilities and patch base image tags to resolve them.
+
+---
+
+### Project 19: BuildKit Advanced Caching
+* **Objective:** Enable inline caching for fast CI pipelines.
+* **Solution / Steps:**
+  1. Build with BuildKit enabled and cache export flags:
+     ```bash
+     DOCKER_BUILDKIT=1 docker build --cache-from=my-cache-image -t my-app .
+     ```
+
+---
+
+### Project 20: Multi-Architecture Build
+* **Objective:** Build multi-arch images (`amd64`, `arm64`) using `buildx`.
+* **Solution / Steps:**
+  1. Create builder instance: `docker buildx create --use`
+  2. Build and push/inspect: `docker buildx build --platform linux/amd64,linux/arm64 -t myapp:latest .`
+
+---
+
+### Project 21: Shared Volume Build Artifacts
+* **Objective:** Extract compiled assets from an intermediate build stage.
+* **Solution / Steps:**
+  1. Build a specific target stage and tag it: `docker build --target builder -t temp-builder .`
+  2. Copy files out using a temporary container container instance: `docker create --name dummy temp-builder && docker cp dummy:/app/dist ./host-dist && docker rm dummy`
+
+---
+
+### Project 22: The Broken Cache Debugger
+* **Objective:** Intentionally break cache and document the point of failure.
+* **Solution / Steps:**
+  1. Place an unstable timestamp instruction (`RUN date`) before a slow dependency installation layer (`RUN apt-get update`) to observe complete cache invalidation on every run.
+
+---
+
+### Project 23: Minimalist Scratch Server
+* **Objective:** Build a static web server in Go/Rust and deploy on `FROM scratch`.
+* **Solution / Steps:**
+  1. Compile a statically linked Go binary using `CGO_ENABLED=0 go build -ldflags="-s -w" -o server main.go`.
+  2. Copy into a `FROM scratch` Dockerfile with exposed ports.
+
+---
+
+### Project 24: Automated Dockerfile Linter
+* **Objective:** Use `hadolint` to check Dockerfiles for bad practices.
+* **Solution / Steps:**
+  1. Run linter via container against local Dockerfiles:
+     ```bash
+     docker run --rm -i hadolint/hadolint < Dockerfile
+     ```
+
+---
+
+### Project 25: Capstone - Dockerfile Mastery
+* **Objective:** Combine all multi-stage files, optimization metrics, and lint reports into a clean GitHub repository.
+* **Solution / Steps:**
+  1. Structure repo with directories (`01-custom-nginx` to `24-hadolint`), include a master `README.md` containing the size reduction comparison table, and push to GitHub.
