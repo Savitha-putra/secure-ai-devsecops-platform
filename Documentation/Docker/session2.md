@@ -65,7 +65,15 @@ Because of the high volume of requirements (25 tasks, 25 projects, and 25+ Q&A),
 | 25 | Comprehensive Cleanup| `docker system prune -a --volumes` | Deep cleans system build cache and containers | `docker system df` | Running on a shared server wiping other users' work |
 
 ***
-
+```
+FROM nginx
+COPY index.html /usr/share/nginx/html/
+ENV PORT=8080
+HEALTHCHECK --interval=10s --timeout=3s --retries=3 \
+  CMD curl --fail http://localhost/ || exit 1
+ENTRYPOINT ["echo"]
+CMD ["Hello Kannada Batch Students"]
+```
 **Please reply "CONTINUE" to receive Part B: 25 Home Mini Projects.**
 # Part B: 25 Home Mini Projects (Session 2: Dockerfile and Multi-Stage Builds)
 
