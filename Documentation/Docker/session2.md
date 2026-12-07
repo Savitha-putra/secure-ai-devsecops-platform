@@ -48,7 +48,7 @@ Because of the high volume of requirements (25 tasks, 25 projects, and 25+ Q&A),
 | 8 | Optimize Cache Order | Reorder Dockerfile instructions (move `COPY` below `RUN apt-get`) | Demonstrates layer cache invalidation | `docker build -t test:v2 .` | Placing fast-changing source code above dependency installation |
 | 9 | Use ENV Instruction | Add `ENV PORT=8080` to Dockerfile | Environment variable embedded | `docker inspect test:v2` | Hardcoding values that should be runtime configs |
 | 10 | CMD vs ENTRYPOINT | Test `ENTRYPOINT ["echo"]` with `CMD ["Hello"]` | Concatenates arguments correctly | `docker run test:v3 World` | Confusing shell form vs exec form syntax |
-| 11 | Add HEALTHCHECK | `Add `HEALTHCHECK CMD curl --fail http://localhost/ `||` exit 1`" | Container reports health status | `docker inspect --format='{{.State.Health.Status}}' <container>` | Missing healthcheck binary inside minimal base image |
+| 11 | Add HEALTHCHECK | Add HEALTHCHECK CMD curl --fail http://localhost/ || exit 1 | Container reports health status | `docker inspect --format='{{.State.Health.Status}}' <container>` | Missing healthcheck binary inside minimal base image |
 | 12 | Create Non-Root User| Add `RUN adduser -D appuser && USER appuser` | Runs processes as non-root | `docker run --rm test:v4 whoami` | Trying to bind to privileged ports (< 1024) as non-root |
 | 13 | Multi-stage Setup (Go/Node)| Write a multi-stage `Dockerfile` with a builder stage | Compiles code cleanly | `docker images` | Not copying artifacts correctly between stages (`--from=builder`) |
 | 14 | Verify Size Reduction | Compare single-stage vs multi-stage image sizes | Final image is a fraction of original size | `docker images | grep multi` | Leaving build tools in the final stage |
@@ -73,6 +73,26 @@ HEALTHCHECK --interval=10s --timeout=3s --retries=3 \
   CMD curl --fail http://localhost/ || exit 1
 ENTRYPOINT ["echo"]
 CMD ["Hello Kannada Batch Students"]
+```
+
+how to add user into docker file 
+```
+FROM nginx
+
+# 1. Place RUN right after FROM for optimal layer caching (Debian syntax: useradd)
+RUN useradd -m -s /bin/bash appuser
+
+COPY index.html /usr/share/nginx/html/
+ENV PORT=8080
+
+HEALTHCHECK --interval=10s --timeout=3s --retries=3 \
+  CMD curl --fail http://localhost/ || exit 1
+
+# 2. USER is its own Dockerfile instruction on a separate line
+USER appuser
+
+ENTRYPOINT []
+CMD ["/bin/bash"]
 ```
 **Please reply "CONTINUE" to receive Part B: 25 Home Mini Projects.**
 # Part B: 25 Home Mini Projects (Session 2: Dockerfile and Multi-Stage Builds)
