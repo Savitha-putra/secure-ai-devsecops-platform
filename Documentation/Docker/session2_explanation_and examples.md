@@ -1,0 +1,766 @@
+# Complete Docker & Container Engineering Guide
+
+---
+
+## 1. Docker Fundamentals
+
+Docker packages an application and its dependencies into an isolated, portable unit called a **container** using Linux kernel primitives rather than full hardware virtualization.
+
+| Component | Role & Mechanism |
+| :--- | :--- |
+| **Namespaces** | Isolate what a process can *see*: `pid` (process tree), `net` (network interfaces/ports), `mnt` (filesystem mounts), `uts` (hostname), `ipc` (shared memory), and `user` (UID/GID mapping). |
+| **cgroups (Control Groups)** | Limit and meter what a process can *use*: CPU shares/quotas, memory ceilings (OOM killer triggers on breach), block I/O, and PID counts. |
+| **Union Filesystem (`overlay2`)** | Stacks immutable read-only **image layers** (`lowerdir`) beneath a single ephemeral read-write container layer (`upperdir`), merged into a unified view (`merged`) using copy-on-write. |
+| **Docker Engine Architecture** | `docker` CLI talks via REST API (`/var/run/docker.sock`) to `dockerd` (daemon), which delegates container lifecycle management to `containerd` and low-level OCI runtime execution (`runc`). |
+| **Image vs. Container** | An **image** is an immutable, content-addressable template (identified by SHA-256 manifest digest); a **container** is a running process instance atop that image with a thin writable layer. |
+
+---
+
+## 2. Dockerfile Mechanics & Layer Caching
+
+A `Dockerfile` is a declarative build recipe executed top-to-bottom by **BuildKit**. Each instruction creates a cached layer; if an instruction or its input files change, that layer and all subsequent layers are invalidated.
+
+| Instruction | Purpose & Best Practice |
+| :--- | :--- |
+| `FROM` | Sets the base image; pin explicit digests or minimal variants (`-slim`, `-alpine`, `distroless`). |
+| `WORKDIR` | Sets working directory (creates it if absent); replaces `RUN cd ...`. |
+| `COPY` vs `ADD` | Use `COPY` for local files; reserve `ADD` only when auto-extracting local tarballs. |
+| `RUN` | Executes build-time commands; chain `apt-get update && apt-get install -y --no-install-recommends ... && rm -rf /var/lib/apt/lists/*` in one layer. |
+| `ENV` vs `ARG` | `ARG` exists only during `docker build`; `ENV` persists into the running container environment. |
+| `USER` | Switches from `root` to a dedicated non-root UID/GID (`USER 10001:10001`) before runtime. |
+| `EXPOSE` | Documents the listening port for operators and tooling (does not publish ports to the host). |
+| `ENTRYPOINT` vs `CMD` | Exec-form `ENTRYPOINT ["app"]` defines the fixed executable so PID 1 receives `SIGTERM` directly; `CMD ["--port=8080"]` supplies default overridable arguments. |
+| `HEALTHCHECK` | Runs periodic liveness probes inside the container (`HEALTHCHECK --interval=30s CMD ...`). |
+
+**Cache Optimization Rule:** Copy dependency manifests (`package.json`, `pom.xml`, `requirements.txt`, `go.mod`) and install dependencies *before* copying application source code so code edits do not trigger full dependency re-downloads.
+
+---
+
+## 3. Multi-Stage Builds
+
+Multi-stage builds use multiple `FROM` statements in one `Dockerfile` so heavy compilers, SDKs, build tools, and private credentials stay in intermediate stages while only compiled binaries and runtime assets are copied (`COPY --from=<stage>`) into a minimal final image.
+
+* **Security:** Eliminates shells, package managers (`apt`, `apk`), `curl`, and compilers from production images, shrinking the CVE attack surface.
+* **Size & Pull Speed:** Cuts images from 800 MB–1.5 GB down to 10–120 MB, accelerating Kubernetes pod scheduling and CI/CD pushes.
+* **BuildKit Parallelism:** Independent stages execute concurrently, and `--target <stage>` allows building test, debug, or production targets from a single `Dockerfile`.
+
+---
+
+## 4. Docker Networking
+
+Docker uses the Container Network Model (CNM) via `libnetwork` to wire container network namespaces.
+
+| Network Driver | Behavior & Use Case |
+| :--- | :--- |
+| **`bridge` (User-Defined)** | Default isolated subnet (`172.18.0.0/16`) with built-in **embedded DNS (`127.0.0.11`)** allowing containers to resolve each other by container or service name. (The legacy default `bridge` lacks automatic DNS resolution). |
+| **`host`** | Shares the host's network stack directly with zero NAT overhead; Linux-only, useful for high-throughput network appliances or node exporters. |
+| **`none`** | Disables all networking except loopback (`lo`); ideal for offline batch processing or untrusted code sandboxes. |
+| **`macvlan` / `ipvlan`** | Assigns a routable LAN IP/MAC directly to the container so it appears as a physical host on the upstream switch. |
+| **`overlay`** | VXLAN-encapsulated multi-host network used by Docker Swarm to connect containers across separate daemon nodes. |
+
+---
+
+## 5. Volumes & Storage Persistence
+
+Because a container's writable layer is destroyed on `docker rm`, persistent state requires host-managed mounts.
+
+| Mount Type | Managed By | Best Use Case |
+| :--- | :--- | :--- |
+| **Named Volumes** (`-v pgdata:/var/lib/postgresql/data`) | Docker daemon (`/var/lib/docker/volumes/`) | Databases, stateful queues, and production persistence; supports volume drivers (NFS, EBS) and initializes empty volumes with image directory contents. |
+| **Bind Mounts** (`-v $(pwd)/src:/app/src`) | Host filesystem path | Local development hot-reloading, injecting host config files, or mounting `/var/run/docker.sock` for CI agents. |
+| **`tmpfs` Mounts** (`--tmpfs /run/secrets`) | Host RAM only | Ephemeral secrets, session tokens, or high-IOPS scratch space that never touches disk. |
+
+---
+
+## 6. Docker Compose
+
+Docker Compose (`compose.yaml`) declaratively defines multi-container stacks, networks, volumes, health checks, and resource limits in YAML.
+
+```yaml
+services:
+  api:
+    build:
+      context: .
+      target: production
+    ports:
+      - "8080:8080"
+    environment:
+      DB_HOST: db
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - backend
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_pass
+    secrets:
+      - db_pass
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - backend
+
+volumes:
+  db_data:
+networks:
+  backend:
+secrets:
+  db_pass:
+    file: ./db_password.txt
+```
+
+Key operational commands: `docker compose up -d --build`, `docker compose logs -f api`, `docker compose ps`, and `docker compose down -v` (adds `-v` to purge named volumes).
+
+---
+
+## 7. Docker Hub & AWS ECR
+
+| Feature | Docker Hub | AWS Elastic Container Registry (ECR) |
+| :--- | :--- | :--- |
+| **Registry URI Format** | `docker.io/<namespace>/<repo>:<tag>` | `<account_id>.dkr.ecr.<region>.amazonaws.com/<repo>:<tag>` |
+| **Authentication** | `docker login` (PAT or username/password) | Short-lived 12-hour IAM token: `aws ecr get-login-password --region ap-south-1 \| docker login --username AWS --password-stdin <account>.dkr.ecr.ap-south-1.amazonaws.com` |
+| **Security & Governance** | Docker Scout vulnerability scanning, official/verified publisher badges | IAM resource policies, KMS encryption at rest, immutable image tags, Amazon Inspector scanning, lifecycle policies to expire untagged images |
+| **Multi-Arch Support** | OCI Image Index (`linux/amd64`, `linux/arm64`) via `docker buildx build --push` | Full OCI Image Index support for Graviton (`arm64`) and x86 (`amd64`) EKS workloads |
+
+---
+
+## 8. 25 Single-Stage Dockerfile Examples
+
+### 1. Python Flask API (Slim)
+```dockerfile
+FROM python:3.12-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY app.py .
+USER 10001
+EXPOSE 5000
+CMD ["gunicorn", "-b", "0.0.0.0:5000", "app:app"]
+```
+
+### 2. Node.js Express Service
+```dockerfile
+FROM node:20-alpine
+WORKDIR /usr/src/app
+COPY package*.json ./
+RUN npm ci --only=production
+COPY . .
+USER node
+EXPOSE 3000
+CMD ["node", "server.js"]
+```
+
+### 3. Static Website on Nginx
+```dockerfile
+FROM nginx:1.27-alpine
+RUN rm -rf /usr/share/nginx/html/*
+COPY ./public /usr/share/nginx/html
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+EXPOSE 80
+CMD ["nginx", "-g", "daemon off;"]
+```
+
+### 4. PHP 8.3 with Apache
+```dockerfile
+FROM php:8.3-apache
+RUN docker-php-ext-install pdo pdo_mysql && a2enmod rewrite
+COPY src/ /var/www/html/
+RUN chown -R www-data:www-data /var/www/html
+EXPOSE 80
+```
+
+### 5. Ruby on Rails API
+```dockerfile
+FROM ruby:3.3-slim
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential libpq-dev && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY Gemfile* ./
+RUN bundle install --without development test
+COPY . .
+CMD ["bundle", "exec", "puma", "-C", "config/puma.rb"]
+```
+
+### 6. Custom Redis Configuration
+```dockerfile
+FROM redis:7.2-alpine
+COPY redis.conf /usr/local/etc/redis/redis.conf
+EXPOSE 6379
+CMD ["redis-server", "/usr/local/etc/redis/redis.conf"]
+```
+
+### 7. Custom PostgreSQL with Init Scripts
+```dockerfile
+FROM postgres:16-alpine
+ENV POSTGRES_DB=orders
+COPY ./init-schema.sql /docker-entrypoint-initdb.d/01-schema.sql
+EXPOSE 5432
+```
+
+### 8. Pre-built Spring Boot Fat JAR
+```dockerfile
+FROM eclipse-temurin:21-jre-alpine
+RUN addgroup -S spring && adduser -S spring -G spring
+USER spring:spring
+WORKDIR /app
+COPY target/app.jar app.jar
+EXPOSE 8080
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "app.jar"]
+```
+
+### 9. Pre-built .NET 8 Runtime App
+```dockerfile
+FROM [mcr.microsoft.com/dotnet/aspnet:8.0-alpine](https://mcr.microsoft.com/dotnet/aspnet:8.0-alpine)
+WORKDIR /app
+COPY ./publish .
+USER $APP_UID
+EXPOSE 8080
+ENTRYPOINT ["dotnet", "OrderService.dll"]
+```
+
+### 10. Pre-compiled Go Binary on Alpine
+```dockerfile
+FROM alpine:3.20
+RUN apk add --no-cache ca-certificates tzdata && adduser -D appuser
+USER appuser
+COPY bin/worker /usr/local/bin/worker
+ENTRYPOINT ["/usr/local/bin/worker"]
+```
+
+### 11. DevOps CLI Toolbox (AWS, kubectl, Terraform, jq)
+```dockerfile
+FROM alpine:3.20
+RUN apk add --no-cache curl bash jq git openssh-client python3 py3-pip \
+    && pip3 install --no-cache-dir --break-system-packages awscli
+CMD ["/bin/bash"]
+```
+
+### 12. Jenkins Inbound SSH/JNLP Build Agent
+```dockerfile
+FROM jenkins/inbound-agent:latest-jdk17
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends maven git curl && rm -rf /var/lib/apt/lists/*
+USER jenkins
+```
+
+### 13. Ansible Control Node
+```dockerfile
+FROM python:3.12-alpine
+RUN apk add --no-cache openssh-client sshpass git \
+    && pip install --no-cache-dir ansible-core boto3
+WORKDIR /ansible
+ENTRYPOINT ["ansible-playbook"]
+```
+
+### 14. Cron Scheduled Backup Runner
+```dockerfile
+FROM alpine:3.20
+RUN apk add --no-cache postgresql16-client aws-cli bash
+COPY backup.sh /usr/local/bin/backup.sh
+RUN chmod +x /usr/local/bin/backup.sh && echo "0 2 * * * /usr/local/bin/backup.sh" > /etc/crontabs/root
+CMD ["crond", "-f", "-l", "2"]
+```
+
+### 15. Celery Background Worker
+```dockerfile
+FROM python:3.12-slim
+WORKDIR /worker
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY . .
+USER 10001
+CMD ["celery", "-A", "tasks", "worker", "--loglevel=info"]
+```
+
+### 16. Custom Prometheus with Alert Rules
+```dockerfile
+FROM prom/prometheus:v2.53.0
+COPY prometheus.yml /etc/prometheus/prometheus.yml
+COPY alert_rules.yml /etc/prometheus/alert_rules.yml
+EXPOSE 9090
+```
+
+### 17. Grafana with Provisioned Dashboards
+```dockerfile
+FROM grafana/grafana:11.1.0
+COPY provisioning/ /etc/grafana/provisioning/
+COPY dashboards/ /var/lib/grafana/dashboards/
+EXPOSE 3000
+```
+
+### 18. HAProxy Reverse Proxy
+```dockerfile
+FROM haproxy:3.0-alpine
+COPY haproxy.cfg /usr/local/etc/haproxy/haproxy.cfg
+EXPOSE 80 443
+```
+
+### 19. Caddy Server with Automatic TLS Config
+```dockerfile
+FROM caddy:2.8-alpine
+COPY Caddyfile /etc/caddy/Caddyfile
+COPY site/ /srv
+EXPOSE 80 443
+```
+
+### 20. Jupyter Data Science Notebook
+```dockerfile
+FROM python:3.11-slim
+RUN pip install --no-cache-dir jupyterlab pandas numpy scikit-learn matplotlib
+WORKDIR /notebooks
+EXPOSE 8888
+CMD ["jupyter", "lab", "--ip=0.0.0.0", "--no-browser", "--allow-root"]
+```
+
+### 21. Playwright End-to-End Test Runner
+```dockerfile
+FROM [mcr.microsoft.com/playwright:v1.45.0-jammy](https://mcr.microsoft.com/playwright:v1.45.0-jammy)
+WORKDIR /e2e
+COPY package*.json ./
+RUN npm ci
+COPY . .
+CMD ["npx", "playwright", "test"]
+```
+
+### 22. Fluent Bit Log Forwarder
+```dockerfile
+FROM fluent/fluent-bit:3.1
+COPY fluent-bit.conf /fluent-bit/etc/fluent-bit.conf
+COPY parsers.conf /fluent-bit/etc/parsers.conf
+```
+
+### 23. Mosquitto MQTT IoT Broker
+```dockerfile
+FROM eclipse-mosquitto:2.0
+COPY mosquitto.conf /mosquitto/config/mosquitto.conf
+EXPOSE 1883 9001
+```
+
+### 24. WordPress with Custom PHP Uploads Ini
+```dockerfile
+FROM wordpress:6.6-php8.3-fpm-alpine
+COPY uploads.ini /usr/local/etc/php/conf.d/uploads.ini
+EXPOSE 9000
+```
+
+### 25. Shell Script Utility with Healthcheck
+```dockerfile
+FROM alpine:3.20
+RUN apk add --no-cache curl bash
+COPY entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+HEALTHCHECK --interval=30s --timeout=3s CMD curl -f http://localhost:8080/health || exit 1
+ENTRYPOINT ["/entrypoint.sh"]
+```
+
+---
+
+## 9. 25 Multi-Stage Build Dockerfile Examples
+
+### 1. Go Static Binary to `scratch` (~8 MB)
+```dockerfile
+FROM golang:1.22-alpine AS builder
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /app ./cmd/server
+
+FROM scratch
+COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+COPY --from=builder /app /app
+USER 65534:65534
+ENTRYPOINT ["/app"]
+```
+
+### 2. Go Microservice to Google Distroless
+```dockerfile
+FROM golang:1.22 AS builder
+WORKDIR /src
+COPY go.* ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go build -o /service .
+
+FROM gcr.io/distroless/static-debian12:nonroot
+COPY --from=builder /service /service
+ENTRYPOINT ["/service"]
+```
+
+### 3. Java Spring Boot with Maven to Temurin JRE
+```dockerfile
+FROM maven:3.9-eclipse-temurin-21 AS builder
+WORKDIR /build
+COPY pom.xml .
+RUN mvn dependency:go-offline
+COPY src ./src
+RUN mvn clean package -DskipTests
+
+FROM eclipse-temurin:21-jre-alpine
+WORKDIR /app
+COPY --from=builder /build/target/*.jar app.jar
+USER 10001
+ENTRYPOINT ["java", "-jar", "app.jar"]
+```
+
+### 4. Java Spring Boot with Gradle & Layered JAR
+```dockerfile
+FROM gradle:8.8-jdk21 AS builder
+WORKDIR /build
+COPY build.gradle settings.gradle ./
+COPY src ./src
+RUN gradle bootJar --no-daemon
+
+FROM eclipse-temurin:21-jre-jammy
+WORKDIR /app
+COPY --from=builder /build/build/libs/*.jar app.jar
+USER 10001
+ENTRYPOINT ["java", "-jar", "app.jar"]
+```
+
+### 5. Java Custom Minimal Runtime via `jlink`
+```dockerfile
+FROM eclipse-temurin:21-jdk-alpine AS builder
+RUN jlink --add-modules java.base,java.logging,java.sql,java.naming,java.management \
+    --strip-debug --no-man-pages --no-header-files --compress=zip-6 --output /custom-jre
+COPY target/app.jar /app.jar
+
+FROM alpine:3.20
+ENV JAVA_HOME=/jre
+ENV PATH="$JAVA_HOME/bin:$PATH"
+COPY --from=builder /custom-jre /jre
+COPY --from=builder /app.jar /app.jar
+USER 10001
+ENTRYPOINT ["java", "-jar", "/app.jar"]
+```
+
+### 6. React / Vite SPA Built with Node, Served by Nginx
+```dockerfile
+FROM node:20-alpine AS builder
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+
+FROM nginx:1.27-alpine
+COPY --from=builder /app/dist /usr/share/nginx/html
+EXPOSE 80
+CMD ["nginx", "-g", "daemon off;"]
+```
+
+### 7. Next.js Standalone Production Build
+```dockerfile
+FROM node:20-alpine AS builder
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+
+FROM node:20-alpine AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=builder /app/.next/standalone ./
+COPY --from=builder /app/.next/static ./.next/static
+COPY --from=builder /app/public ./public
+USER node
+EXPOSE 3000
+CMD ["node", "server.js"]
+```
+
+### 8. TypeScript Node.js Backend (`tsc` Compile to Distroless)
+```dockerfile
+FROM node:20-alpine AS builder
+WORKDIR /app
+COPY package*.json tsconfig.json ./
+RUN npm ci
+COPY src ./src
+RUN npm run build && npm prune --omit=dev
+
+FROM gcr.io/distroless/nodejs20-debian12:nonroot
+WORKDIR /app
+COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/node_modules ./node_modules
+CMD ["dist/index.js"]
+```
+
+### 9. Angular Production Build to Caddy
+```dockerfile
+FROM node:20-alpine AS builder
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+RUN npx ng build --configuration production
+
+FROM caddy:2.8-alpine
+COPY --from=builder /app/dist/my-app/browser /usr/share/caddy
+EXPOSE 80
+```
+
+### 10. Python Virtualenv Builder to Slim Runtime (Zero Compilers)
+```dockerfile
+FROM python:3.12-slim AS builder
+RUN apt-get update && apt-get install -y --no-install-recommends gcc libpq-dev
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+FROM python:3.12-slim
+RUN apt-get update && apt-get install -y --no-install-recommends libpq5 && rm -rf /var/lib/apt/lists/*
+COPY --from=builder /opt/venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+WORKDIR /app
+COPY . .
+USER 10001
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+```
+
+### 11. Python Poetry Dependency Export to Distroless
+```dockerfile
+FROM python:3.12-slim AS builder
+RUN pip install --no-cache-dir poetry && python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+WORKDIR /build
+COPY pyproject.toml poetry.lock ./
+RUN poetry install --only main --no-root
+
+FROM python:3.12-slim
+COPY --from=builder /opt/venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+WORKDIR /app
+COPY src/ .
+USER 10001
+CMD ["python", "main.py"]
+```
+
+### 12. Rust Static Binary with `musl` to `scratch`
+```dockerfile
+FROM rust:1.80-alpine AS builder
+RUN apk add --no-cache musl-dev
+WORKDIR /app
+COPY Cargo.toml Cargo.lock ./
+COPY src ./src
+RUN cargo build --release
+
+FROM scratch
+COPY --from=builder /app/target/release/rust-api /rust-api
+USER 65534:65534
+ENTRYPOINT ["/rust-api"]
+```
+
+### 13. C# / .NET 8 Web API SDK to ASP.NET Runtime
+```dockerfile
+FROM [mcr.microsoft.com/dotnet/sdk:8.0-alpine](https://mcr.microsoft.com/dotnet/sdk:8.0-alpine) AS builder
+WORKDIR /src
+COPY *.csproj ./
+RUN dotnet restore
+COPY . .
+RUN dotnet publish -c Release -o /app/publish --no-restore
+
+FROM [mcr.microsoft.com/dotnet/aspnet:8.0-alpine](https://mcr.microsoft.com/dotnet/aspnet:8.0-alpine)
+WORKDIR /app
+COPY --from=builder /app/publish .
+USER $APP_UID
+ENTRYPOINT ["dotnet", "WebApi.dll"]
+```
+
+### 14. .NET 8 Native AOT Binary to Runtime-Deps
+```dockerfile
+FROM [mcr.microsoft.com/dotnet/sdk:8.0-alpine](https://mcr.microsoft.com/dotnet/sdk:8.0-alpine) AS builder
+RUN apk add --no-cache clang build-base zlib-dev
+WORKDIR /src
+COPY . .
+RUN dotnet publish -c Release -r linux-musl-x64 --self-contained -o /app/out
+
+FROM [mcr.microsoft.com/dotnet/runtime-deps:8.0-alpine](https://mcr.microsoft.com/dotnet/runtime-deps:8.0-alpine)
+WORKDIR /app
+COPY --from=builder /app/out/NativeApp .
+USER $APP_UID
+ENTRYPOINT ["./NativeApp"]
+```
+
+### 15. C++ CMake Binary to Debian Slim
+```dockerfile
+FROM gcc:13 AS builder
+RUN apt-get update && apt-get install -y cmake
+WORKDIR /src
+COPY . .
+RUN cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build
+
+FROM debian:bookworm-slim
+COPY --from=builder /src/build/server /usr/local/bin/server
+USER 10001
+ENTRYPOINT ["server"]
+```
+
+### 16. PHP Laravel with Composer Vendor Stage
+```dockerfile
+FROM composer:2.7 AS vendor
+WORKDIR /app
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --optimize-autoloader --no-scripts
+
+FROM php:8.3-fpm-alpine
+RUN docker-php-ext-install pdo_mysql opcache
+WORKDIR /var/www/html
+COPY . .
+COPY --from=vendor /app/vendor ./vendor
+USER www-data
+```
+
+### 17. Ruby on Rails with Asset Precompilation
+```dockerfile
+FROM ruby:3.3-alpine AS builder
+RUN apk add --no-cache build-base postgresql-dev nodejs yarn
+WORKDIR /app
+COPY Gemfile* ./
+RUN bundle install --without development test
+COPY . .
+RUN SECRET_KEY_BASE=dummy bundle exec rails assets:precompile
+
+FROM ruby:3.3-alpine
+RUN apk add --no-cache postgresql-client tzdata
+WORKDIR /app
+COPY --from=builder /usr/local/bundle /usr/local/bundle
+COPY --from=builder /app /app
+USER 10001
+CMD ["bundle", "exec", "puma"]
+```
+
+### 18. Elixir Phoenix Release
+```dockerfile
+FROM elixir:1.17-alpine AS builder
+WORKDIR /app
+ENV MIX_ENV=prod
+COPY mix.exs mix.lock ./
+RUN mix local.hex --force && mix deps.get --only prod && mix deps.compile
+COPY . .
+RUN mix release
+
+FROM alpine:3.20
+RUN apk add --no-cache libstdc++ openssl ncurses-libs
+WORKDIR /app
+COPY --from=builder /app/_build/prod/rel/my_app ./
+USER 10001
+CMD ["bin/my_app", "start"]
+```
+
+### 19. Hugo Static Blog Compiled to Nginx
+```dockerfile
+FROM hugomods/hugo:exts-0.128.0 AS builder
+WORKDIR /site
+COPY . .
+RUN hugo --minify
+
+FROM nginx:1.27-alpine
+COPY --from=builder /site/public /usr/share/nginx/html
+EXPOSE 80
+```
+
+### 20. MkDocs Technical Documentation Site
+```dockerfile
+FROM python:3.12-slim AS builder
+RUN pip install --no-cache-dir mkdocs-material
+WORKDIR /docs
+COPY . .
+RUN mkdocs build
+
+FROM nginx:1.27-alpine
+COPY --from=builder /docs/site /usr/share/nginx/html
+EXPOSE 80
+```
+
+### 21. gRPC Protobuf Code Generation + Go Server
+```dockerfile
+FROM bufbuild/buf:1.34.0 AS proto
+WORKDIR /proto
+COPY proto/ .
+RUN buf generate
+
+FROM golang:1.22-alpine AS builder
+WORKDIR /app
+COPY go.* ./
+RUN go mod download
+COPY . .
+COPY --from=proto /proto/gen ./gen
+RUN CGO_ENABLED=0 go build -o /grpc-server .
+
+FROM gcr.io/distroless/static-debian12:nonroot
+COPY --from=builder /grpc-server /grpc-server
+ENTRYPOINT ["/grpc-server"]
+```
+
+### 22. Multi-Target Dockerfile (Test Stage + Production Stage)
+```dockerfile
+FROM node:20-alpine AS base
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+
+FROM base AS test
+RUN npm test
+
+FROM base AS production
+RUN npm prune --omit=dev
+USER node
+CMD ["node", "index.js"]
+```
+
+### 23. Custom Nginx Compiled with Brotli Compression Module
+```dockerfile
+FROM alpine:3.20 AS builder
+RUN apk add --no-cache gcc libc-dev make openssl-dev pcre-dev zlib-dev git curl \
+    && curl -fSL [https://nginx.org/download/nginx-1.27.0.tar.gz](https://nginx.org/download/nginx-1.27.0.tar.gz) | tar xz \
+    && git clone --depth 1 [https://github.com/google/ngx_brotli.git](https://github.com/google/ngx_brotli.git) \
+    && cd nginx-1.27.0 && ./configure --with-compat --add-dynamic-module=../ngx_brotli && make modules
+
+FROM nginx:1.27-alpine
+COPY --from=builder /nginx-1.27.0/objs/ngx_http_brotli_*.so /etc/nginx/modules/
+EXPOSE 80
+```
+
+### 24. Scala Play/Akka Fat JAR via `sbt`
+```dockerfile
+FROM sbtscala/scala-sbt:eclipse-temurin-21.0.2_13_1.10.0_3.4.2 AS builder
+WORKDIR /app
+COPY build.sbt .
+COPY project ./project
+RUN sbt update
+COPY src ./src
+RUN sbt assembly
+
+FROM eclipse-temurin:21-jre-alpine
+COPY --from=builder /app/target/scala-3.4.2/*-assembly-*.jar /app.jar
+USER 10001
+ENTRYPOINT ["java", "-jar", "/app.jar"]
+```
+
+### 25. GraphQL Schema Bundler + Apollo Server
+```dockerfile
+FROM node:20-alpine AS builder
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+RUN npm run codegen && npm run build && npm prune --omit=dev
+
+FROM node:20-alpine
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/schema.graphql ./schema.graphql
+USER node
+CMD ["node", "dist/server.js"]
+```
