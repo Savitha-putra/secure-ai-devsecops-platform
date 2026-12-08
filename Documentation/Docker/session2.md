@@ -98,8 +98,150 @@ How to create docker images from our own file
 ```
 docker build -f path/to/file/myown -t imagename .
 ```
-**Please reply "CONTINUE" to receive Part B: 25 Home Mini Projects.**
-# Part B: 25 Home Mini Projects (Session 2: Dockerfile and Multi-Stage Builds)
+# Docker Mastery — Session 1 (Simplified): Multi-Stage Builds & Build Flags (Topics 13–16)
+
+> **Quick Recap:** Yesterday we learned how to write a basic `Dockerfile`. Today we learn how to make our Docker images **tiny, fast, and clean** for real production servers.
+
+---
+
+## Topic 13: Multi-Stage Setup (The "Kitchen vs. Dining Table" Rule)
+
+### 1. Easy Analogy for Freshers
+Imagine cooking biryani:
+* In the **kitchen**, you have messy pots, peels, spices, and gas stoves.
+* On the **dining table**, you only bring the **clean serving bowl**—not the messy pots!
+
+In Docker:
+* **Stage 1 (`builder`):** The **kitchen**. It has heavy compilers and tools to build your app.
+* **Stage 2 (Final Image):** The **dining table**. It starts fresh and copies **only the finished app** using `COPY --from=builder`.
+
+### 2. Simple Example (`Dockerfile.multi`)
+Let's create a simple Python or Node example without messy compiler flags:
+
+```dockerfile
+# --- STAGE 1: The Kitchen (Builder) ---
+FROM node:20-alpine AS builder
+WORKDIR /app
+RUN echo 'console.log("Hello! App built cleanly.");' > app.js
+
+# --- STAGE 2: The Dining Table (Final Small Image) ---
+FROM alpine:3.20
+WORKDIR /app
+
+# Copy ONLY the finished file from Stage 1
+COPY --from=builder /app/app.js .
+
+CMD ["cat", "app.js"]
+```
+
+### 3. Step-by-Step Commands
+1. **Build the image:**
+   ```bash
+   docker build -f Dockerfile.multi -t my-multi:v1 .
+   ```
+2. **Run it:**
+   ```bash
+   docker run --rm my-multi:v1
+   ```
+* **Common Mistake:** Forgetting `--from=builder` in `COPY --from=builder ...`. Without it, Docker looks on your laptop instead of Stage 1 and fails.
+* **Why DevOps Uses It:** Keeps production containers tiny and removes extra tools that hackers could misuse.
+
+---
+
+## Topic 14: Verify Size Reduction
+
+### 1. Simple Concept
+A normal single-stage image carries the entire programming language SDK (around **150 MB to 800 MB**). A multi-stage image carries only what is needed to run (around **8 MB to 20 MB**).
+
+### 2. Side-by-Side Comparison
+Compare a single-stage `node:20-alpine` image against our `my-multi:v1` image:
+
+```bash
+# 1. Create a single-stage Dockerfile
+cat << 'EOF' > Dockerfile.single
+FROM node:20-alpine
+WORKDIR /app
+RUN echo 'console.log("Hello! Single stage.");' > app.js
+CMD ["node", "app.js"]
+EOF
+
+# 2. Build both and compare sizes
+docker build -f Dockerfile.single -t my-single:v1 .
+docker images | grep -E "my-single|my-multi"
+```
+
+### 3. What Your Team Will See
+```text
+REPOSITORY   TAG   IMAGE ID       CREATED          SIZE
+my-multi     v1    1111aaaa2222   10 seconds ago   7.8MB
+my-single    v1    3333bbbb4444   15 seconds ago   135MB
+```
+* **DevOps Remark:** Both do the job, but `my-multi:v1` is **17x smaller**! Smaller images download much faster on cloud servers (AWS/Kubernetes).
+
+---
+
+## Topic 15: Build with Custom File (`-f`)
+
+### 1. Simple Concept
+By default, `docker build .` only looks for a file named `Dockerfile`.
+In real projects, teams keep separate files in the same folder:
+* `Dockerfile.dev` (for developers)
+* `Dockerfile.prod` (for production)
+
+Use the **`-f` (file)** flag to tell Docker which file to use.
+
+### 2. Step-by-Step Commands
+1. **Create a custom production file:**
+   ```bash
+   cat << 'EOF' > Dockerfile.prod
+   FROM nginx:alpine
+   RUN echo "<h1>Welcome to Production!</h1>" > /usr/share/nginx/html/index.html
+   EOF
+   ```
+2. **Build using `-f`:**
+   ```bash
+   docker build -f Dockerfile.prod -t prod-app:v1 .
+   ```
+3. **Check the image:**
+   ```bash
+   docker images | grep prod-app
+   ```
+* **Common Mistake:** Forgetting the `-f` flag or forgetting the `.` at the very end of the command.
+
+---
+
+## Topic 16: No-Cache Build Flag (`--no-cache`)
+
+### 1. Simple Concept
+Docker saves every step in a **cache** to make future builds super fast.
+**The Problem:** If you installed a tool last month, Docker reuses that old cached step today instead of downloading the newest security updates.
+
+Use **`--no-cache`** to tell Docker: *"Ignore saved memory and build every single line fresh from scratch."*
+
+### 2. Simple Example (`Dockerfile.time`)
+```dockerfile
+FROM alpine:3.20
+RUN date > /built-at.txt
+CMD ["cat", "/built-at.txt"]
+```
+
+### 3. Step-by-Step Commands
+1. **Build twice normally (Watch the time stay frozen):**
+   ```bash
+   docker build -f Dockerfile.time -t time-app:v1 .
+   sleep 5
+   docker build -f Dockerfile.time -t time-app:v1 .
+   docker run --rm time-app:v1
+   ```
+   *(Notice it prints the **old** time because `RUN date` was `CACHED`!)*
+
+2. **Now rebuild with `--no-cache` (Watch the time update):**
+   ```bash
+   docker build --no-cache -f Dockerfile.time -t time-app:v2 .
+   docker run --rm time-app:v2
+   ```
+   *(Now it runs `date` fresh and prints the **current** time).*
+* **DevOps Remark:** Use normal cached builds during daily coding for speed, and use `--no-cache` before production releases so your app gets fresh security patches.
 
 These mini-projects focus on transforming messy, bloated application code into optimized, production-grade container images. Students will build a dedicated GitHub repository (`dockerfile-mastery-portfolio`) to showcase these artifacts.
 
