@@ -94,6 +94,10 @@ USER appuser
 ENTRYPOINT []
 CMD ["/bin/bash"]
 ```
+How to create docker images from our own file 
+```
+docker build -f path/to/file/myown -t imagename
+```
 **Please reply "CONTINUE" to receive Part B: 25 Home Mini Projects.**
 # Part B: 25 Home Mini Projects (Session 2: Dockerfile and Multi-Stage Builds)
 
