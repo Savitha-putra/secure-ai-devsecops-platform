@@ -74,7 +74,29 @@ HEALTHCHECK --interval=10s --timeout=3s --retries=3 \
 ENTRYPOINT ["echo"]
 CMD ["Hello Kannada Batch Students"]
 ```
+With this Dockerfile (ENTRYPOINT ["echo"] and CMD ["Hello Kannada Batch Students"]), you can pass different parameters simply by adding words at the end of docker run, and you can pass a completely different command by adding the --entrypoint flag before the image name.1. Give a Different Parameter (Replaces CMD, Keeps ENTRYPOINT ["echo"])Because ENTRYPOINT and CMD are written in exec form (["..."]), anything you type after the image name replaces CMD and gets passed as arguments to echo:Bash# Default run (uses CMD from Dockerfile):
+docker run --rm my-image
+# Output: Hello Kannada Batch Students
 
+# Pass a different parameter (replaces CMD):
+docker run --rm my-image "Welcome to DevOps Day 2!"
+# Output: Welcome to DevOps Day 2!
+
+# Pass multiple parameters:
+docker run --rm my-image Hello Dheeraj Batch
+# Output: Hello Dheeraj Batch
+2. Give a Completely Different Command (Overrides ENTRYPOINT with --entrypoint)To replace echo itself with another executable (such as cat, ls, whoami, or an interactive bash shell), pass --entrypoint <new-command> before the image name, and any arguments after the image name:Bash# Run 'cat' instead of 'echo' to read index.html:
+docker run --rm --entrypoint cat my-image /usr/share/nginx/html/index.html
+
+# Run 'ls' to list files inside the Nginx web folder:
+docker run --rm --entrypoint ls my-image -la /usr/share/nginx/html/
+
+# Open an interactive bash shell inside the container:
+docker run -it --rm --entrypoint /bin/bash my-image
+
+# Start the actual Nginx web server (overriding echo):
+docker run -d --name web-test -p 8080:80 --entrypoint nginx my-image -g "daemon off;"
+Quick Summary Rule for StudentsWhat You Want to ChangeWhere to Put It in docker runExampleDifferent parameter (replaces CMD)After <image-name>docker run --rm my-image "New Message"Different command (replaces ENTRYPOINT)Before <image-name> with --entrypointdocker run --rm --entrypoint ls my-image -l /appDifferent environment variable (replaces ENV)Before <image-name> with -edocker run --rm -e PORT=9090 --entrypoint env my-image
 how to add user into docker file 
 ```
 FROM nginx
