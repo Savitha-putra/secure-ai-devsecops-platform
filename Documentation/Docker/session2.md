@@ -753,3 +753,222 @@ Here are the reference solutions, implementation steps, and code snippets for **
 * **Objective:** Combine all multi-stage files, optimization metrics, and lint reports into a clean GitHub repository.
 * **Solution / Steps:**
   1. Structure repo with directories (`01-custom-nginx` to `24-hadolint`), include a master `README.md` containing the size reduction comparison table, and push to GitHub.
+ 
+# Docker Mastery — Session 2 (Part 1): BuildKit, `--target` Stages & Multi-Tagging (Topics 17–19)
+
+---
+
+## Topic 17: BuildKit Enablement (`DOCKER_BUILDKIT=1` & `docker buildx`)
+
+### 1. Simple Analogy for Students (So They Never Forget)
+Think of building a house with two different contractors:
+* **Legacy Docker Builder (Old Contractor):** Works strictly **one room at a time** in a single straight line. Even if the plumber and electrician don't depend on each other, the electrician sits idle until the plumber finishes. Also, if you have a spare guest room nobody uses, the old contractor still builds and paints it!
+* **BuildKit (Modern Smart Contractor):** Reads the entire blueprint first, sends the plumber and electrician to work **at the exact same time (parallel)**, skips unused rooms completely, and locks private keys in a safe so nobody leaves them behind in the house.
+
+### 2. What It Is Doing Under the Hood
+When you run `docker build`, Docker uses a backend engine to turn your `Dockerfile` into image layers:
+* **Legacy Builder:** Executes line-by-line sequentially, streams the entire build folder even when unused, and lacks support for `--mount=type=cache` or `--mount=type=secret`.
+* **BuildKit (`DOCKER_BUILDKIT=1` / `docker buildx`):** Builds a **DAG (Directed Acyclic Graph)** of all instructions. Independent stages run in parallel, unused stages are skipped, secrets stay out of image layers, and output shows clean step timers (`[1/4]`, `[2/4]`).
+
+### 3. Why We Do It
+1. **Much Faster Builds:** Independent multi-stage steps run concurrently instead of waiting in line.
+2. **Smarter Caching:** Only transfers modified files from your laptop to the Docker daemon.
+3. **Required for Modern Dockerfile Features:** Features like `RUN --mount=type=cache`, `RUN --mount=type=secret`, and multi-architecture builds (`amd64` + `arm64`) only work when BuildKit is active.
+
+### 4. Step-by-Step Hands-On Examples
+
+#### Example 1: Check Your BuildKit / Buildx Setup
+```bash
+# 1. Verify Buildx (BuildKit CLI plugin) is installed
+docker buildx version
+
+# 2. Check active builder instances
+docker buildx ls
+```
+
+#### Example 2: Compare Legacy Builder vs. BuildKit Output
+Create a simple `Dockerfile`:
+```dockerfile
+FROM alpine:3.20
+RUN echo "Step 1: Installing tools" && sleep 2
+RUN echo "Step 2: Configuring app" && sleep 1
+CMD ["echo", "Built with BuildKit!"]
+```
+
+Run with **Legacy Builder** (`0`) vs. **BuildKit** (`1`):
+```bash
+# Legacy mode (Notice old "Step 1/4 : FROM alpine..." output)
+DOCKER_BUILDKIT=0 docker build -t legacy-app .
+
+# Modern BuildKit mode (Notice "#1 [internal]...", step timers, and parallel solver)
+DOCKER_BUILDKIT=1 docker build -t kit-app .
+```
+
+#### Example 3: Parallel Stage Execution with BuildKit
+Create `Dockerfile.parallel` where Stage 1 (`frontend`) and Stage 2 (`backend`) do not depend on each other:
+```dockerfile
+FROM alpine:3.20 AS frontend
+RUN echo "Building React UI..." && sleep 3 && echo "UI Done" > /ui.txt
+
+FROM alpine:3.20 AS backend
+RUN echo "Building Go API..." && sleep 3 && echo "API Done" > /api.txt
+
+FROM alpine:3.20
+COPY --from=frontend /ui.txt /ui.txt
+COPY --from=backend /api.txt /api.txt
+CMD ["cat", "/ui.txt", "/api.txt"]
+```
+Run it:
+```bash
+DOCKER_BUILDKIT=1 docker build -f Dockerfile.parallel -t parallel-app .
+```
+* **What Students Will Notice:** Both `sleep 3` steps run **at the same time** in ~3 seconds total instead of 6 seconds!
+
+#### Example 4: Make BuildKit Permanent in Linux / WSL2
+If a student or CI server has an older Docker version where BuildKit isn't enabled by default:
+```bash
+# Option A: Export in shell profile (~/.bashrc)
+echo 'export DOCKER_BUILDKIT=1' >> ~/.bashrc
+source ~/.bashrc
+
+# Option B: Enable globally in /etc/docker/daemon.json
+# { "features": { "buildkit": true } }
+```
+
+### 5. Common Mistake & Industry Usage
+* **Common Mistake:** Running `DOCKER_BUILDKIT=1` on one terminal tab, opening a new terminal tab without exporting it in `~/.bashrc`, or running on an older Jenkins agent where `docker-buildx-plugin` is not installed.
+* **How Industry Uses It:** Every modern CI/CD pipeline (GitHub Actions `docker/build-push-action`, GitLab CI, Jenkins agents) enables BuildKit by default to build multi-arch images (`linux/amd64` for standard EC2 + `linux/arm64` for AWS Graviton EKS nodes) and persist remote layer caches in AWS ECR.
+
+---
+
+## Topic 18: Target Specific Stage (`--target`)
+
+### 1. Simple Analogy for Students (So They Never Forget)
+Imagine a car factory assembly line with 3 stations:
+1. **Station 1 (`builder`):** Welds the engine and chassis.
+2. **Station 2 (`tester`):** Runs crash and quality tests on the car.
+3. **Station 3 (`production`):** Paints and polishes the final car for the showroom.
+
+Normally, the assembly line runs from Station 1 all the way to Station 3.
+With **`--target`**, a mechanic says: *"Stop the assembly line right after Station 1 (`builder`) and hand me the car there so I can inspect the engine!"*
+
+### 2. What It Is Doing Under the Hood
+In a multi-stage `Dockerfile`, every `FROM ... AS <stage_name>` creates a named checkpoint.
+When you pass `--target <stage_name>`:
+* Docker executes from the top of the `Dockerfile` **down to the end of `<stage_name>`** and stops immediately.
+* Any stages written *below* `<stage_name>` are completely ignored.
+* The image tagged with `-t` is that intermediate stage itself (including all its compilers, test runners, and debug tools).
+
+### 3. Why We Do It
+1. **Debugging Failed Builds:** If your production stage is minimal (`alpine` or `distroless` with no shell), you can build `--target builder` and `docker exec` into it with `sh`/`bash` to inspect compiled files.
+2. **One Dockerfile for Dev, Test, and Prod:** Maintain a single `Dockerfile` instead of 3 separate files—CI runs `--target test` to execute unit tests, developers run `--target dev` with hot-reload, and release pipelines build the final stage.
+3. **Faster Local Iteration:** Skip slow final packaging/minification steps when testing compilation.
+
+### 4. Step-by-Step Hands-On Examples
+
+#### Example 1: Create a 3-Stage Dockerfile (`Dockerfile.stages`)
+```dockerfile
+# --- STAGE 1: builder ---
+FROM node:20-alpine AS builder
+WORKDIR /app
+RUN echo 'console.log("App running!");' > index.js
+RUN echo 'console.log("All 10 tests PASSED!");' > test.js
+
+# --- STAGE 2: tester ---
+FROM builder AS tester
+RUN node test.js
+
+# --- STAGE 3: production ---
+FROM alpine:3.20 AS production
+WORKDIR /app
+COPY --from=builder /app/index.js .
+CMD ["cat", "index.js"]
+```
+
+#### Example 2: Stop at Stage 1 (`builder`) to Inspect Tools
+```bash
+# Build ONLY up to the "builder" stage
+docker build -f Dockerfile.stages --target builder -t my-builder:v1 .
+
+# Verify it has Node.js installed and inspect files inside
+docker run --rm my-builder:v1 node -v
+docker run --rm my-builder:v1 ls -la /app
+```
+
+#### Example 3: Stop at Stage 2 (`tester`) in CI Pipelines
+```bash
+# Run unit tests inside Docker without building the production image
+docker build -f Dockerfile.stages --target tester -t my-tester:v1 .
+```
+
+#### Example 4: Compare Sizes of All 3 Targets
+```bash
+docker build -f Dockerfile.stages -t my-prod:v1 .
+docker images | grep -E "my-builder|my-tester|my-prod"
+```
+* **What Students Will See:** `my-builder` and `my-tester` are ~135 MB (full Node SDK), while `my-prod` is ~7.8 MB (Alpine + `index.js` only).
+
+### 5. Common Mistake & Industry Usage
+* **Common Mistake:** Typing `--target build` when the `Dockerfile` says `FROM ... AS builder`. Docker immediately fails with:
+  `ERROR: failed to solve: target stage "build" could not be found` (the name must match `AS <name>` character-for-character).
+* **How Industry Uses It:** In Jenkins and GitHub Actions, pipelines first run `docker build --target tester .` as a quality gate. Only if tests pass does the pipeline run `docker build --target production -t <ecr-repo>:<git-sha> .` to push to production.
+
+---
+
+## Topic 19: Build and Tag Multiple (`-t tag1 -t tag2`)
+
+### 1. Simple Analogy for Students (So They Never Forget)
+Think of a single person in your company who has two contact labels in your phone:
+* `"Dheeraj - Senior DevOps"` (specific identity)
+* `"On-Call Lead"` (current active role—which moves to someone else next week)
+
+Both labels point to the **exact same person**—you didn't clone a second human!
+Similarly, in Docker, a **tag** is just a sticky-note label pointing to a 64-character SHA-256 `IMAGE ID`. Passing `-t` multiple times attaches multiple labels to **one single built image** in one command.
+
+### 2. What It Is Doing Under the Hood
+When you run `docker build -t app:v1 -t app:latest .`:
+* Docker builds the image layers **only once**.
+* At the exporting phase, Docker writes multiple manifest pointers (`app:v1` and `app:latest`) in its local metadata store, all referencing the **exact same `IMAGE ID`**.
+* Zero extra disk space is consumed, and zero extra build time is spent.
+
+### 3. Why We Do It
+1. **Traceability + Convenience:** Every production deployment needs an immutable version/Git commit tag (`app:v1.4.2` or `app:a9f3c12`) so you can roll back reliably, plus a moving pointer (`app:latest` or `app:prod`) for quick testing.
+2. **Multi-Registry Pushing:** Tag the same build for both Docker Hub (`dheeraj/app:v1`) and AWS ECR (`123456789012.dkr.ecr.ap-south-1.amazonaws.com/app:v1`) in a single build step without rebuilding.
+
+### 4. Step-by-Step Hands-On Examples
+
+#### Example 1: Apply Version Tag + `latest` Tag in One Build
+```bash
+docker build -t app:v1 -t app:latest .
+docker images | grep "^app "
+```
+**Expected Output (Notice Identical `IMAGE ID` and `SIZE`):**
+```text
+REPOSITORY   TAG      IMAGE ID       CREATED          SIZE
+app          latest   7c9e2b4a1f88   12 seconds ago   7.8MB
+app          v1       7c9e2b4a1f88   12 seconds ago   7.8MB
+```
+
+#### Example 2: Tag for Semantic Version, Git Commit SHA, and Environment Simultaneously
+```bash
+GIT_SHA=$(git rev-parse --short HEAD 2>/dev/null || echo "abc1234")
+
+docker build \
+  -t payment-api:1.0.0 \
+  -t payment-api:${GIT_SHA} \
+  -t payment-api:staging \
+  -t payment-api:latest .
+
+docker images | grep payment-api
+```
+
+#### Example 3: Tag for Both Docker Hub and AWS ECR in One Command
+```bash
+docker build \
+  -t dheerajm/payment-api:1.0.0 \
+  -t [123456789012.dkr.ecr.ap-south-1.amazonaws.com/payment-api:1.0.0](https://123456789012.dkr.ecr.ap-south-1.amazonaws.com/payment-api:1.0.0) .
+```
+
+### 5. Common Mistake & Industry Usage
+* **Common Mistake:** Writing `-t app:v1 app:latest` (forgetting the second `-t` flag!). Docker treats `app:latest` as the build context path and fails with `unable to prepare context: path "app:latest" not found`. You **must** repeat `-t` before every tag.
+* **How Industry Uses It:** Production Kubernetes manifests (`deployment.yaml`) **never** deploy `:latest` (because `:latest` is mutable and breaks rollbacks). CI pipelines use multi-tagging to attach `:git-sha` + `:semver` + `:latest` in one build, deploy `:git-sha` to EKS/ECS via Argo CD or Helm, and push all tags together using `docker push --all-tags <repo>`.
