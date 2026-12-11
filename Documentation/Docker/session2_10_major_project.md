@@ -204,7 +204,195 @@ cosign verify "${IMAGE}@${DIGEST}" \
 <FollowUp label="Want a complete Declarative Jenkinsfile or GitHub Actions workflow tying all 5 standards together?" query="Create a complete copy-paste Declarative Jenkinsfile and GitHub Actions workflow in Markdown that builds a multi-stage Dockerfile using --mount=type=secret, remote BuildKit caching, Trivy CVE gating, and Cosign signing."/>
 
 ```
+```markdown
+# Docker Dangling Images (`<none>:<none>`): Classroom Lab & Revision Guide
 
+> **Acknowledgment:** Future responses in this conversation will follow clean, step-by-step GitHub-ready Markdown formatting so you can commit them directly to your repository.
+
+---
+
+## Step 1: Understand the Core Concept
+
+### The Sticky-Note Analogy
+* Think of a **Docker image layer stack** as a physical book on a shelf, and a **tag** (`myapp:v1`) as a sticky note placed on that book.
+* When you rebuild `myapp:v1` after editing your `Dockerfile`, Docker prints a new book and moves the sticky note (`myapp:v1`) onto the new book.
+* The old book stays on the shelf with **no sticky note**. That untagged, unreferenced book is a **dangling image** (`<none>:<none>`).
+
+### Key Distinction: Dangling Image vs. Intermediate Layer
+
+| Image Type | Command to View | What It Is | Safe to Delete? |
+| :--- | :--- | :--- | :--- |
+| **Dangling Image** | `docker images -f "dangling=true"` | Top-level untagged image left behind after a tag moved to a new build or pull. | **Yes** (once no container uses it). |
+| **Intermediate Layer** | `docker images -a` | Read-only parent layers actively shared by your existing tagged images. | **No** (Docker protects these automatically). |
+
+---
+
+## Step 2: Reproduce a Dangling Image (60-Second WSL2 / Docker Desktop Demo)
+
+Run these steps with your students on Ubuntu WSL2 or Docker Desktop to watch a dangling image appear in real time.
+
+### 2.1 Create a Lab Workspace and `Dockerfile`
+```bash
+mkdir -p ~/docker-labs/dangling-demo && cd ~/docker-labs/dangling-demo
+
+cat << 'EOF' > Dockerfile
+FROM alpine:3.20
+RUN echo "Release v1" > /release.txt
+CMD ["cat", "/release.txt"]
+EOF
+
+```
+
+### 2.2 Build the Initial Tagged Image
+
+```bash
+docker build -t demo-app:latest .
+docker images
+
+```
+
+**Expected Output:**
+
+```text
+REPOSITORY   TAG       IMAGE ID       CREATED         SIZE
+demo-app     latest    91c4a012d3e4   5 seconds ago   7.8MB
+
+```
+
+### 2.3 Modify the `Dockerfile` and Rebuild the Same Tag
+
+```bash
+sed -i 's/Release v1/Release v2/' Dockerfile
+docker build -t demo-app:latest .
+
+```
+
+* **What happened internally:** BuildKit generated a new image digest, moved the `demo-app:latest` tag pointer to the new image, and orphaned the `Release v1` image as `<none>:<none>`.
+
+*(Note: Running `docker pull nginx:latest` after an upstream image update produces the exact same result.)*
+
+---
+
+## Step 3: Recognize & Audit Dangling Images
+
+### 3.1 List Only Dangling Images
+
+```bash
+docker images -f "dangling=true"
+
+```
+
+**Expected Output:**
+
+```text
+REPOSITORY   TAG       IMAGE ID       CREATED          SIZE
+<none>       <none>    91c4a012d3e4   2 minutes ago    7.8MB
+
+```
+
+### 3.2 Check Total Reclaimable Disk Space
+
+```bash
+docker system df
+
+```
+
+**Expected Output:**
+
+```text
+TYPE            TOTAL     ACTIVE    SIZE      RECLAIMABLE
+Images          2         0         15.6MB    7.8MB (50%)
+Containers      0         0         0B        0B
+Local Volumes   0         0         0B        0B
+Build Cache     4         0         2.1kB     2.1kB
+
+```
+
+---
+
+## Step 4: Delete Dangling Images Safely
+
+### 4.1 Remove Only Dangling `<none>:<none>` Images (Recommended)
+
+```bash
+# Interactive confirmation prompt
+docker image prune
+
+# Non-interactive (used in automation/scripts)
+docker image prune -f
+
+```
+
+### 4.2 Remove a Specific Dangling Image by ID
+
+```bash
+docker rmi 91c4a012d3e4
+
+```
+
+* **Troubleshooting Tip:** If Docker throws `Error response from daemon: conflict: unable to delete ... image is being used by stopped container`, remove the exited container first:
+```bash
+docker ps -a
+docker rm <CONTAINER_ID>
+docker rmi 91c4a012d3e4
+
+```
+
+
+
+### 4.3 Critical Safety Warning (`prune` vs. `prune -a`)
+
+```bash
+# SAFE: Removes ONLY untagged <none>:<none> dangling images
+docker image prune -f
+
+# AGGRESSIVE: Removes ALL unused images (including tagged base images like alpine, ubuntu, node)
+docker image prune -a -f
+
+```
+
+---
+
+## Step 5: Enterprise Industry Standards
+
+In production CI/CD environments (GitHub Actions, Jenkins, Harness) and registries (AWS ECR, Azure ACR, JFrog Artifactory), teams follow four standard practices:
+
+1. **Use Immutable Tags (Git SHA / SemVer):**
+* Tag builds as `payment-api:v1.4.2-a9f3c1e` instead of overwriting `:latest`. Because tags are never reassigned, builds typically do not create dangling images.
+
+
+2. **Run Ephemeral CI Build Agents:**
+* Ephemeral Jenkins Kubernetes pods or GitHub Actions runners are destroyed immediately after each job, preventing local disk exhaustion.
+
+
+3. **Schedule Time-Filtered Pruning on Persistent Hosts:**
+* On shared developer VMs or persistent runners, scheduled jobs remove only older orphaned artifacts while preserving recent BuildKit cache:
+```bash
+docker image prune -f --filter "until=24h"
+docker builder prune -f --keep-storage=10GB
+
+```
+
+
+
+
+4. **Enforce Container Registry Lifecycle Policies:**
+* Multi-architecture builds and Cosign signatures push untagged sub-manifests into ECR/ACR. Teams configure automated lifecycle rules to expire untagged digests older than 1–7 days.
+
+
+
+---
+
+## Step 6: Classroom Verification Check (2-Minute Quiz)
+
+Ask students to run `docker build -t cache-test:1.0 .` **twice in a row** without editing the `Dockerfile`, then check `docker images -f "dangling=true"`.
+
+* **Question:** Why did building the same tag twice produce **zero** dangling images?
+* **Answer:** BuildKit hit 100% cache on every layer and resolved the **exact same SHA-256 digest**. Because no new image was created, the tag never moved.
+
+```
+
+```
 ---
 
 ### Capstone Project 1: The Node.js Production Hardener (Image Size Reduction & Non-Root Security)
