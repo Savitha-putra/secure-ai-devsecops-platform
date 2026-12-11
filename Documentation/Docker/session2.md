@@ -141,19 +141,22 @@ In Docker:
 Let's create a simple Python or Node example without messy compiler flags:
 
 ```dockerfile
-# --- STAGE 1: The Kitchen (Builder) ---
-FROM node:20-alpine AS builder
-WORKDIR /app
-RUN echo 'console.log("Hello! App built cleanly.");' > app.js
+# syntax=docker/dockerfile:1
 
-# --- STAGE 2: The Dining Table (Final Small Image) ---
+# 1. FROM: Initializes a new build stage and sets the base filesystem layer
 FROM alpine:3.20
+
+# 2. WORKDIR: Sets the active directory for subsequent instructions (creates it if missing)
 WORKDIR /app
 
-# Copy ONLY the finished file from Stage 1
-COPY --from=builder /app/app.js .
+# 3. COPY: Transfers files from the client's build context into the image filesystem
+COPY app.sh ./
 
-CMD ["cat", "app.js"]
+# 4. RUN: Executes a command in a temporary container over the previous layer and commits the diff
+RUN chmod +x /app/app.sh && \
+    echo "Built at $(date -u)" > /app/build-info.txt
+
+CMD ["/app/app.sh"]
 ```
 
 ### 3. Step-by-Step Commands
