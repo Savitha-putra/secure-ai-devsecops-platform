@@ -8,6 +8,203 @@ For each project, you get:
 3. **GitHub Repository Structure**
 4. **Ready-to-use LinkedIn Update Template** (complete with visual markers and placeholder hooks for screenshots and GitHub links).
 
+```markdown
+# 2026 Enterprise DevSecOps Dockerfile Standards: Real-World Examples & CI Execution
+
+In enterprise DevSecOps pipelines (GitHub Actions, Harness, Jenkins, Argo CD), teams enforce five production standards across every containerized service. Below are real, copy-paste `Dockerfile` examples and the exact CLI/CI commands used to run and verify them.
+
+---
+
+## Standard 1 & 3: Distroless/Slim Base + Non-Root User (`USER 10001`)
+
+Production teams separate the build SDK from a minimal runtime base (`distroless` or `-slim`) and enforce an explicit non-root UID (`10001` or `65532`) so Kubernetes Pod Security Standards (`restricted` profile) accept the pod out of the box without requiring `runAsUser` overrides.
+
+### Real-World `Dockerfile` (Node.js API -> Google Distroless)
+```dockerfile
+# syntax=docker/dockerfile:1.7
+
+# --- STAGE 1: Build Stage (Full Node SDK) ---
+FROM node:22-bookworm-slim AS builder
+WORKDIR /build
+
+COPY package.json package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --omit=dev
+
+COPY src/ ./src/
+
+# --- STAGE 2: Production Runtime (Distroless — No bash, curl, apt, or npm) ---
+FROM gcr.io/distroless/nodejs22-debian12:nonroot
+WORKDIR /app
+
+# Copy only production node_modules and source files with non-root ownership
+COPY --from=builder --chown=nonroot:nonroot /build/node_modules ./node_modules
+COPY --from=builder --chown=nonroot:nonroot /build/src ./src
+COPY --from=builder --chown=nonroot:nonroot /build/package.json ./
+
+ENV NODE_ENV=production
+EXPOSE 8080
+
+# Built-in UID 65532 (nonroot); explicit declaration satisfies static security scanners (Checkov/Trivy)
+USER 65532:65532
+
+CMD ["src/server.js"]
+
+```
+
+### How It Is Built & Verified Locally or in CI
+
+```bash
+# 1. Build the image
+docker build -t payment-api:1.0.0 .
+
+# 2. Verify image size (~125 MB vs ~1.1 GB on full node:22)
+docker images payment-api:1.0.0
+
+# 3. Verify non-root UID and absence of a shell (this MUST fail)
+docker run --rm --entrypoint /bin/sh payment-api:1.0.0
+# Output: exec: "/bin/sh": executable file not found in $PATH
+
+```
+
+---
+
+## Standard 2: Zero Secrets in Layers (`--mount=type=secret`)
+
+When pulling internal packages from private registries (JFrog Artifactory, AWS CodeArtifact, GitHub Packages), passing tokens via `ARG` or `ENV` embeds them in `docker history`. BuildKit's `--mount=type=secret` mounts the secret into `/run/secrets/<id>` in RAM (`tmpfs`) **only for that single `RUN` step**.
+
+### Real-World `Dockerfile` (Python App Pulling from Private Artifactory/PyPI)
+
+```dockerfile
+# syntax=docker/dockerfile:1.7
+
+FROM python:3.12-slim AS builder
+WORKDIR /build
+
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+
+COPY requirements.txt .
+
+# Secret is mounted in memory at /run/secrets/pip_index_url during this command only
+RUN --mount=type=cache,target=/root/.cache/pip \
+    --mount=type=secret,id=pip_index_url \
+    PIP_EXTRA_INDEX_URL="$(cat /run/secrets/pip_index_url)" \
+    pip install --require-hashes -r requirements.txt
+
+# --- Runtime Stage ---
+FROM python:3.12-slim
+RUN groupadd -g 10001 appgroup && useradd -u 10001 -g appgroup -s /sbin/nologin appuser
+WORKDIR /app
+
+COPY --from=builder --chown=appuser:appgroup /opt/venv /opt/venv
+COPY --chown=appuser:appgroup app/ ./app/
+
+ENV PATH="/opt/venv/bin:$PATH" \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+USER 10001:10001
+EXPOSE 8000
+ENTRYPOINT ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+
+```
+
+### How It Is Run in CI / Terminal
+
+```bash
+# Pass the secret from an environment variable (never written to disk or image layers)
+export PIP_INDEX_URL="https://deploy-user:${ARTIFACTORY_TOKEN}@artifactory.corp.internal/api/pypi/simple"
+
+docker build \
+  --secret id=pip_index_url,env=PIP_INDEX_URL \
+  -t customer-service:1.0.0 .
+
+# Audit check: verify zero trace of the token exists in image history
+docker history --no-trunc customer-service:1.0.0 | grep -i "artifactory" || echo "Clean: No secret leaked"
+
+```
+
+---
+
+## Standard 4: Remote CI Layer Caching (`--cache-from` / `--cache-to`)
+
+Because ephemeral CI runners (GitHub Actions, Jenkins Kubernetes agents, Harness pods) start with an empty disk on every run, teams store BuildKit layer cache externally in a container registry (`type=registry`) or GitHub Actions cache (`type=gha`).
+
+### How It Is Run in GitHub Actions / Jenkins / Harness (`docker buildx`)
+
+```bash
+# Step 1: Create a Buildx builder that supports remote cache export (docker-container driver)
+docker buildx create --name ci-builder --driver docker-container --use
+
+# Step 2: Build, pull remote cache, and push updated cache back to registry
+docker buildx build \
+  --platform linux/amd64 \
+  --cache-from type=registry,ref=[123456789012.dkr.ecr.ap-south-1.amazonaws.com/payment-api:buildcache](https://123456789012.dkr.ecr.ap-south-1.amazonaws.com/payment-api:buildcache) \
+  --cache-to type=registry,ref=[123456789012.dkr.ecr.ap-south-1.amazonaws.com/payment-api:buildcache,mode=max](https://123456789012.dkr.ecr.ap-south-1.amazonaws.com/payment-api:buildcache,mode=max) \
+  --tag [123456789012.dkr.ecr.ap-south-1.amazonaws.com/payment-api:v1.4.2](https://123456789012.dkr.ecr.ap-south-1.amazonaws.com/payment-api:v1.4.2) \
+  --push .
+
+```
+
+* **`mode=max`**: Exports cache layers for **all** intermediate stages (including `builder`), not just the final runtime stage—reducing CI build times from ~4 minutes down to ~25 seconds.
+
+---
+
+## Standard 5: SBOM Generation, Trivy Scan & Cosign Signing Gate
+
+Before an image reaches Kubernetes (via Argo CD or Helm), the CI pipeline attests its Software Bill of Materials (SBOM), blocks `HIGH`/`CRITICAL` CVEs, and cryptographically signs the digest.
+
+### Complete End-to-End CI Pipeline Script (Jenkins / GitHub Actions / Harness)
+
+```bash
+IMAGE="ghcr.io/my-org/payment-api"
+TAG="v1.4.2"
+
+# 1. Build with embedded SPDX SBOM + SLSA Provenance attestations
+docker buildx build \
+  --sbom=true \
+  --provenance=mode=max \
+  --tag "${IMAGE}:${TAG}" \
+  --push .
+
+# 2. Vulnerability Gate: Fail the pipeline if any fixable HIGH or CRITICAL CVE exists
+trivy image \
+  --severity HIGH,CRITICAL \
+  --ignore-unfixed \
+  --exit-code 1 \
+  "${IMAGE}:${TAG}"
+
+# 3. Resolve immutable SHA-256 digest and sign with Cosign (keyless OIDC or KMS key)
+DIGEST=$(docker buildx imagetools inspect "${IMAGE}:${TAG}" --format '{{.Manifest.Digest}}')
+
+cosign sign --yes "${IMAGE}@${DIGEST}"
+
+# 4. Kubernetes admission controller (Kyverno / OPA Gatekeeper) verifies signature before pod creation
+cosign verify "${IMAGE}@${DIGEST}" \
+  --certificate-oidc-issuer="[https://token.actions.githubusercontent.com](https://token.actions.githubusercontent.com)" \
+  --certificate-identity-regexp="[https://github.com/my-org/](https://github.com/my-org/).*"
+
+```
+
+---
+
+## Quick Classroom Summary Matrix
+
+| Standard | Dockerfile / CLI Flag | What It Prevents in Production |
+| --- | --- | --- |
+| **1. Distroless / Slim** | `FROM gcr.io/distroless/...` | Shell-based RCE (`curl | bash`) & bloat CVEs |
+| **2. Secret Mounts** | `RUN --mount=type=secret,id=...` | Credentials exposed via `docker history` or layer extraction |
+| **3. Non-Root User** | `USER 10001:10001` | Container escape escalating to host `root` |
+| **4. Remote Cache** | `--cache-from` / `--cache-to type=registry,mode=max` | Slow 5-minute cold builds on ephemeral CI runners |
+| **5. SBOM + Scan + Sign** | `--sbom=true` + `trivy` + `cosign sign` | Unverified or vulnerable images deployed into Kubernetes |
+
+```
+
+<FollowUp label="Want a complete Declarative Jenkinsfile or GitHub Actions workflow tying all 5 standards together?" query="Create a complete copy-paste Declarative Jenkinsfile and GitHub Actions workflow in Markdown that builds a multi-stage Dockerfile using --mount=type=secret, remote BuildKit caching, Trivy CVE gating, and Cosign signing."/>
+
+```
+
 ---
 
 ### Capstone Project 1: The Node.js Production Hardener (Image Size Reduction & Non-Root Security)
