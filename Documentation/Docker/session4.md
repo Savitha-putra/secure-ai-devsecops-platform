@@ -584,6 +584,11 @@ Here are the reference solutions, implementation steps, and command snippets for
 * **Solution / Steps:**
   1. Structure repo containing `docker-compose.yml`, multi-stage `Dockerfile`, `.env.example`, and deployment shell scripts. Push to GitHub to finalize the portfolio.
  
+Here is a clear, zero-jargon Markdown classroom lab designed to show your students **why containers are ephemeral (temporary)** by default, how data vanishes when a container is removed, and how **Docker Volumes** solve this problem permanently.
+
+---
+
+```markdown
 # Why Containers Are Ephemeral & Why We Use Volumes
 
 ## 1. The Classroom Analogy: "The Whiteboard vs. The Notebook"
@@ -612,3 +617,152 @@ docker exec whiteboard-box sh -c "echo 'Student Attendance: 25 present' > /tmp/n
 
 # Verify the file exists right now
 docker exec whiteboard-box cat /tmp/notes.txt
+
+```
+
+* **What happens:** The file `/tmp/notes.txt` is written to the container's thin **writable layer** (OverlayFS).
+
+---
+
+### Step 2: Delete the Container (`docker rm -f`)
+
+```bash
+docker rm -f whiteboard-box
+
+```
+
+* **What happens:** Docker deletes the container **and** its writable layer together. The whiteboard is wiped clean.
+
+---
+
+### Step 3: Start a New Container from the Exact Same Image
+
+```bash
+docker run -d --name whiteboard-box-2 alpine:3.20 sleep 3600
+
+# Try to read the file again
+docker exec whiteboard-box-2 cat /tmp/notes.txt || echo "DATA LOST: Containers are ephemeral!"
+
+# Clean up
+docker rm -f whiteboard-box-2
+
+```
+
+* **Classroom Takeaway:** Images (`alpine:3.20`) are read-only templates. Any changes made inside a running container live only as long as that container lives.
+
+---
+
+## 3. Part 2: Solve It with a Named Docker Volume (Watch Data Survive!)
+
+Now repeat the exact same experiment—except attach a **Docker Volume** (`class-notebook`) to `/data`.
+
+### Step 1: Create a Named Volume
+
+```bash
+docker volume create class-notebook
+
+```
+
+* **What happens:** Docker creates a managed storage folder on the Linux host (`/var/lib/docker/volumes/class-notebook/_data`) that lives **independently** of any container.
+
+---
+
+### Step 2: Mount the Volume (`-v`) into Container #1 and Save Data
+
+```bash
+docker run -d --name app-v1 -v class-notebook:/data alpine:3.20 sleep 3600
+
+# Write data inside /data (which points to the volume)
+docker exec app-v1 sh -c "echo 'Order #101: Paid ₹500' > /data/orders.txt"
+docker exec app-v1 cat /data/orders.txt
+
+```
+
+---
+
+### Step 3: Destroy Container #1 Completely
+
+```bash
+docker rm -f app-v1
+
+```
+
+* **Check if the volume still exists even with zero containers running:**
+```bash
+docker volume ls | grep class-notebook
+
+```
+
+
+
+---
+
+### Step 4: Attach the Same Volume to Container #2 (Simulating an App Upgrade)
+
+```bash
+docker run -d --name app-v2 -v class-notebook:/data alpine:3.20 sleep 3600
+
+# Read the file from the brand-new container!
+docker exec app-v2 cat /data/orders.txt
+
+```
+
+* **Output:** `Order #101: Paid ₹500` — **100% preserved!**
+
+---
+
+## 4. Real-World Database Example (PostgreSQL)
+
+Show students why this matters in production—if you upgrade PostgreSQL from `16.1` to `16.2` without a volume, you wipe the company's database:
+
+```bash
+# 1. Start Postgres with a named volume
+docker run -d --name orders-db \
+  -e POSTGRES_PASSWORD=secret \
+  -v pg-orders-data:/var/lib/postgresql/data \
+  postgres:16-alpine
+
+sleep 4
+
+# 2. Create a table and insert a row
+docker exec orders-db psql -U postgres -c "CREATE TABLE sales(item text); INSERT INTO sales VALUES ('Laptop');"
+
+# 3. Delete the database container!
+docker rm -f orders-db
+
+# 4. Start a brand-new Postgres container pointing to the same volume
+docker run -d --name orders-db-upgraded \
+  -e POSTGRES_PASSWORD=secret \
+  -v pg-orders-data:/var/lib/postgresql/data \
+  postgres:16-alpine
+
+sleep 4
+
+# 5. Query the table — the data is still there!
+docker exec orders-db-upgraded psql -U postgres -c "SELECT * FROM sales;"
+
+```
+
+---
+
+## 5. Clean Up Lab Resources
+
+```bash
+docker rm -f app-v2 orders-db-upgraded
+docker volume rm class-notebook pg-orders-data
+
+```
+
+---
+
+## 6. Quick Student Recap
+
+| Storage Type | Where Data Lives | Survives `docker rm`? | Best Used For |
+| --- | --- | --- | --- |
+| **Container Writable Layer** | Inside the container | **No** (deleted with container) | Temporary logs, scratch calculations |
+| **Named Volume (`-v name:/path`)** | Managed by Docker on host (`/var/lib/docker/volumes/`) | **Yes** | Databases (Postgres, MySQL, Redis), uploads |
+| **Bind Mount (`-v ./src:/app`)** | Your specific host folder | **Yes** | Live source code editing during local dev |
+
+```
+
+```
