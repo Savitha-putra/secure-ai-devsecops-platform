@@ -191,14 +191,87 @@ Start now with **Batch 1: Dockerfiles #1 (Python Flask API), #2 (Node.js Express
 
 ### 1. Python Flask API (Slim)
 ```dockerfile
+mkdir -p ~/docker-50-prod/01-flask && cd ~/docker-50-prod/01-flask
+
+cat << 'EOF' > .dockerignore
+.git
+.gitignore
+.env*
+__pycache__
+*.pyc
+.venv
+tests/
+Dockerfile
+EOF
+
+cat << 'EOF' > requirements.txt
+flask==3.0.3
+gunicorn==23.0.0
+EOF
+
+cat << 'EOF' > app.py
+import os
+from flask import Flask, jsonify
+
+app = Flask(__name__)
+
+@app.route("/health")
+def health():
+    return jsonify(status="healthy", uid=os.getuid(), pid=os.getpid()), 200
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=8000)
+EOF
+
+cat << 'EOF' > Dockerfile
+# syntax=docker/dockerfile:1.7
 FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
 WORKDIR /app
+
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-COPY app.py .
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install -r requirements.txt
+
+RUN useradd --uid 10001 --create-home --shell /sbin/nologin appuser
+COPY --chown=10001:10001 app.py .
+
 USER 10001
-EXPOSE 5000
-CMD ["gunicorn", "-b", "0.0.0.0:5000", "app:app"]
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0')"]
+
+CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "2", "--worker-tmp-dir", "/dev/shm", "app:app"]
+EOF
+
+# 1. Build production image
+docker build -t prod01-flask:1.0.0 .
+
+# 2. Run with strict runtime security policies
+docker run -d \
+  --name flask-prod \
+  --read-only \
+  --tmpfs /tmp:rw,noexec,nosuid,size=64m \
+  --cap-drop=ALL \
+  --security-opt=no-new-privileges:true \
+  --pids-limit=100 \
+  --memory=256m \
+  -p 8001:8000 \
+  prod01-flask:1.0.0
+
+# 3. Verify health status, read-only enforcement, and graceful stop
+sleep 12
+docker inspect --format='Health={{.State.Health.Status}} | ReadOnlyRootfs={{.HostConfig.ReadonlyRootfs}}' flask-prod
+curl -s http://localhost:8001/health && echo ""
+docker exec flask-prod touch /app/hack.txt 2>&1 || true
+docker stop -t 5 flask-prod && docker rm -f flask-prod
+
 ```
 
 ### 2. Node.js Express Service
