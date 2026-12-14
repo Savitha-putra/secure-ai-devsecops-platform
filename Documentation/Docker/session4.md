@@ -583,3 +583,32 @@ Here are the reference solutions, implementation steps, and command snippets for
 * **Objective:** Combine a multi-service Compose app, custom Dockerfile, and ECR push scripts into a professional GitHub repository.
 * **Solution / Steps:**
   1. Structure repo containing `docker-compose.yml`, multi-stage `Dockerfile`, `.env.example`, and deployment shell scripts. Push to GitHub to finalize the portfolio.
+ 
+# Why Containers Are Ephemeral & Why We Use Volumes
+
+## 1. The Classroom Analogy: "The Whiteboard vs. The Notebook"
+
+Before running any commands, give your students this simple picture:
+
+* **A Container's Internal Disk = A Classroom Whiteboard:**
+  * You can write notes on it while class is running (`docker run`).
+  * The moment the class ends and the janitor wipes the board (`docker rm`), **everything written on it is gone forever**.
+* **A Docker Volume = Your Personal Notebook:**
+  * It sits **outside** the classroom on the host machine.
+  * Even if the classroom is demolished and rebuilt (`docker rm` + new `docker run`), you bring your notebook into the new room and **all your notes are still there**.
+
+---
+
+## 2. Part 1: Prove Containers Are Ephemeral (Watch Data Disappear!)
+
+In this 3-step demo, students write a file inside a container, delete the container, start a new one from the same image, and discover the file is gone.
+
+### Step 1: Start a Container and Write a File Inside It
+```bash
+docker run -d --name whiteboard-box alpine:3.20 sleep 3600
+
+# Create a file inside the container's internal filesystem
+docker exec whiteboard-box sh -c "echo 'Student Attendance: 25 present' > /tmp/notes.txt"
+
+# Verify the file exists right now
+docker exec whiteboard-box cat /tmp/notes.txt
