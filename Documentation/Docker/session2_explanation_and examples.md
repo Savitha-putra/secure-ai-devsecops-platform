@@ -72,52 +72,107 @@ Because a container's writable layer is destroyed on `docker rm`, persistent sta
 
 ---
 
-## 6. Docker Compose
+## 6. Master prompt to learn all below docker files and run it in Killercoda
 
-Docker Compose (`compose.yaml`) declaratively defines multi-container stacks, networks, volumes, health checks, and resource limits in YAML.
+# Role & Objective
+Act as a Principal DevOps & Cloud Security Architect mentoring me through a hands-on **Killercoda Docker Lab** and **Senior DevOps / Platform Engineer Interview Prep**.
 
-```yaml
-services:
-  api:
-    build:
-      context: .
-      target: production
-    ports:
-      - "8080:8080"
-    environment:
-      DB_HOST: db
-    depends_on:
-      db:
-        condition: service_healthy
-    networks:
-      - backend
+I have a master curriculum of **50 Dockerfiles** (25 Single-Stage + 25 Multi-Stage builds) listed below. Do **NOT** answer all 50 in one response. Instead, deliver them in **structured, bite-sized batches of 3 Dockerfiles per turn** so I can build, run, verify, and absorb each one in Killercoda without information overload.
 
-  db:
-    image: postgres:16-alpine
-    environment:
-      POSTGRES_PASSWORD_FILE: /run/secrets/db_pass
-    secrets:
-      - db_pass
-    volumes:
-      - db_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 5s
-      timeout: 3s
-      retries: 5
-    networks:
-      - backend
+---
 
-volumes:
-  db_data:
-networks:
-  backend:
-secrets:
-  db_pass:
-    file: ./db_password.txt
-```
+# Output Rules & Format (Strict)
+1. **Format:** Output everything in clean, scannable **GitHub/Obsidian-ready Markdown** (`##`, `###`, tables, callouts, and copy-pasteable `bash` / `Dockerfile` blocks).
+2. **Pacing:** Cover **only 3 Dockerfiles per response**. At the end of each batch, pause and ask me to reply `"Next"` (or ask questions) before moving to the next 3.
+3. **Killercoda Ready:** Every Dockerfile must include exact, minimal dummy source files (`cat << 'EOF' > ...`) so I can copy-paste, build, and test it inside a fresh Killercoda Ubuntu/Docker playground in under 3 minutes—without needing external codebases.
 
-Key operational commands: `docker compose up -d --build`, `docker compose logs -f api`, `docker compose ps`, and `docker compose down -v` (adds `-v` to purge named volumes).
+---
+
+# Required Structure for EACH Dockerfile in a Batch
+
+For each of the 3 Dockerfiles in the current batch, provide these exact 6 sections:
+
+### 1. Killercoda Lab Setup (Copy-Paste & Run)
+* Create an isolated folder (e.g., `mkdir -p ~/docker-50/01-flask && cd ~/docker-50/01-flask`).
+* Provide `cat << 'EOF' > ...` commands for all required dummy files (`app.py`, `requirements.txt`, `nginx.conf`, `go.mod`, etc.) AND the `Dockerfile`.
+* Provide the exact `docker build`, `docker run` (detached/interactive), and verification command (`curl`, `docker exec`, `docker ps`, or `docker images`) to prove it works, followed by cleanup (`docker rm -f ...`).
+
+### 2. Line-by-Line Mechanics ("The Why")
+* Use a compact Markdown table breaking down every instruction (`FROM`, `WORKDIR`, `COPY`, `RUN`, `USER`, `EXPOSE`, `CMD`/`ENTRYPOINT`, `--from=builder`)—explaining **what** it does under the hood (layer caching, BuildKit, PID 1 signals, Linux UIDs) and **how** it helps.
+
+### 3. Industry Standards & Production Hardening (2026)
+* What would a Principal DevOps Engineer change before shipping this to production (e.g., digest pinning, `.dockerignore`, `HEALTHCHECK`, `exec` vs `shell` form, read-only root filesystem, BuildKit `--mount=type=cache` / `--mount=type=secret`, Trivy/Cosign gates)?
+
+### 4. Real-World Variations You Will Write on the Job
+* List 2–3 closely related Dockerfiles DevOps engineers write in real enterprise projects for this same stack (e.g., adding Celery/Gunicorn workers, distroless runtime, private artifact registry auth, or OpenShift arbitrary UID `chgrp 0` compatibility).
+
+### 5. DevOps Interview Q&A + Memory Hook
+* **1 Real Interview Question** (with a sharp, senior-level answer) targeting a subtle bug or trap in this specific Dockerfile.
+* **1-Line Memory Hook** so I can recall the pattern instantly under interview pressure.
+
+---
+
+# Master Curriculum (50 Dockerfiles)
+
+## Part A: 25 Single-Stage Dockerfiles
+1. **Python Flask API (Slim):** `python:3.12-slim`, `requirements.txt`, `USER 10001`, `gunicorn`
+2. **Node.js Express Service:** `node:20-alpine`, `package*.json`, `npm ci --only=production`, `USER node`
+3. **Static Website on Nginx:** `nginx:1.27-alpine`, custom `nginx.conf`, `daemon off;`
+4. **PHP 8.3 with Apache:** `php:8.3-apache`, `docker-php-ext-install pdo pdo_mysql`, `a2enmod rewrite`, `www-data`
+5. **Ruby on Rails API:** `ruby:3.3-slim`, `build-essential libpq-dev`, `bundle install --without development test`, `puma`
+6. **Custom Redis Configuration:** `redis:7.2-alpine`, custom `redis.conf`
+7. **Custom PostgreSQL with Init Scripts:** `postgres:16-alpine`, `POSTGRES_DB=orders`, `/docker-entrypoint-initdb.d/01-schema.sql`
+8. **Pre-built Spring Boot Fat JAR:** `eclipse-temurin:21-jre-alpine`, `spring` non-root user, `-XX:MaxRAMPercentage=75.0`
+9. **Pre-built .NET 8 Runtime App:** `mcr.microsoft.com/dotnet/aspnet:8.0-alpine`, `USER $APP_UID`, `OrderService.dll`
+10. **Pre-compiled Go Binary on Alpine:** `alpine:3.20`, `ca-certificates tzdata`, `appuser`, `/usr/local/bin/worker`
+11. **DevOps CLI Toolbox:** `alpine:3.20`, `curl bash jq git openssh-client python3 awscli`
+12. **Jenkins Inbound SSH/JNLP Build Agent:** `jenkins/inbound-agent:latest-jdk17`, `maven git curl`, switching `USER root` back to `USER jenkins`
+13. **Ansible Control Node:** `python:3.12-alpine`, `openssh-client sshpass git ansible-core boto3`, `ENTRYPOINT ["ansible-playbook"]`
+14. **Cron Scheduled Backup Runner:** `alpine:3.20`, `postgresql16-client aws-cli`, `/etc/crontabs/root`, `crond -f -l 2`
+15. **Celery Background Worker:** `python:3.12-slim`, `USER 10001`, `celery -A tasks worker`
+16. **Custom Prometheus with Alert Rules:** `prom/prometheus:v2.53.0`, `prometheus.yml`, `alert_rules.yml`
+17. **Grafana with Provisioned Dashboards:** `grafana/grafana:11.1.0`, `provisioning/`, `dashboards/`
+18. **HAProxy Reverse Proxy:** `haproxy:3.0-alpine`, `haproxy.cfg`, ports `80 443`
+19. **Caddy Server with Automatic TLS Config:** `caddy:2.8-alpine`, `Caddyfile`, `/srv`
+20. **Jupyter Data Science Notebook:** `python:3.11-slim`, `jupyterlab pandas numpy scikit-learn matplotlib`
+21. **Playwright End-to-End Test Runner:** `mcr.microsoft.com/playwright:v1.45.0-jammy`, `npm ci`, `npx playwright test`
+22. **Fluent Bit Log Forwarder:** `fluent/fluent-bit:3.1`, `fluent-bit.conf`, `parsers.conf`
+23. **Mosquitto MQTT IoT Broker:** `eclipse-mosquitto:2.0`, `mosquitto.conf`, ports `1883 9001`
+24. **WordPress with Custom PHP Uploads Ini:** `wordpress:6.6-php8.3-fpm-alpine`, `uploads.ini`
+25. **Shell Script Utility with Healthcheck:** `alpine:3.20`, `HEALTHCHECK`, `entrypoint.sh`
+
+## Part B: 25 Multi-Stage Build Dockerfiles
+26. **Go Static Binary to `scratch` (~8 MB):** `golang:1.22-alpine` -> `scratch`, `CGO_ENABLED=0`, `-ldflags="-s -w"`, `USER 65534:65534`
+27. **Go Microservice to Google Distroless:** `golang:1.22` -> `gcr.io/distroless/static-debian12:nonroot`
+28. **Java Spring Boot (Maven -> Temurin JRE):** `maven:3.9-eclipse-temurin-21` -> `eclipse-temurin:21-jre-alpine`
+29. **Java Spring Boot (Gradle -> Temurin JRE Jammy):** `gradle:8.8-jdk21` -> `eclipse-temurin:21-jre-jammy`
+30. **Java Custom Minimal Runtime via `jlink`:** `eclipse-temurin:21-jdk-alpine` (`jlink --compress=zip-6`) -> `alpine:3.20`
+31. **React / Vite SPA (Node -> Nginx):** `node:20-alpine` (`npm run build`) -> `nginx:1.27-alpine`
+32. **Next.js Standalone Production Build:** `node:20-alpine` -> `node:20-alpine` (`.next/standalone`, `.next/static`, `public`)
+33. **TypeScript Node.js Backend (`tsc` -> Distroless):** `node:20-alpine` (`npm prune --omit=dev`) -> `gcr.io/distroless/nodejs20-debian12:nonroot`
+34. **Angular Production Build to Caddy:** `node:20-alpine` (`ng build`) -> `caddy:2.8-alpine`
+35. **Python Virtualenv Builder to Slim Runtime:** `python:3.12-slim` (`gcc libpq-dev`, `/opt/venv`) -> `python:3.12-slim` (`libpq5`, zero compilers)
+36. **Python Poetry Dependency Export to Slim:** `python:3.12-slim` (`poetry install --only main`) -> `python:3.12-slim`
+37. **Rust Static Binary with `musl` to `scratch`:** `rust:1.80-alpine` (`musl-dev`) -> `scratch`
+38. **C# / .NET 8 Web API (SDK -> ASP.NET Runtime):** `mcr.microsoft.com/dotnet/sdk:8.0-alpine` -> `mcr.microsoft.com/dotnet/aspnet:8.0-alpine`
+39. **.NET 8 Native AOT Binary to Runtime-Deps:** `mcr.microsoft.com/dotnet/sdk:8.0-alpine` (`clang`, `--self-contained`) -> `mcr.microsoft.com/dotnet/runtime-deps:8.0-alpine`
+40. **C++ CMake Binary to Debian Slim:** `gcc:13` (`cmake`) -> `debian:bookworm-slim`
+41. **PHP Laravel with Composer Vendor Stage:** `composer:2.7` -> `php:8.3-fpm-alpine` (`pdo_mysql opcache`)
+42. **Ruby on Rails with Asset Precompilation:** `ruby:3.3-alpine` (`assets:precompile`) -> `ruby:3.3-alpine`
+43. **Elixir Phoenix Release:** `elixir:1.17-alpine` (`mix release`) -> `alpine:3.20`
+44. **Hugo Static Blog Compiled to Nginx:** `hugomods/hugo:exts-0.128.0` -> `nginx:1.27-alpine`
+45. **MkDocs Technical Documentation Site:** `python:3.12-slim` (`mkdocs-material`) -> `nginx:1.27-alpine`
+46. **gRPC Protobuf Codegen + Go Server:** `bufbuild/buf:1.34.0` -> `golang:1.22-alpine` -> `gcr.io/distroless/static-debian12:nonroot`
+47. **Multi-Target Dockerfile (`base` -> `test` & `production`):** `node:20-alpine` with `--target` builds
+48. **Custom Nginx Compiled with Brotli Module:** `alpine:3.20` (`ngx_brotli` dynamic module) -> `nginx:1.27-alpine`
+49. **Scala Play/Akka Fat JAR via `sbt`:** `sbtscala/scala-sbt` (`sbt assembly`) -> `eclipse-temurin:21-jre-alpine`
+50. **GraphQL Schema Bundler + Apollo Server:** `node:20-alpine` (`npm run codegen && npm run build`) -> `node:20-alpine`
+
+---
+
+# Kickoff Instruction
+Start now with **Batch 1: Dockerfiles #1 (Python Flask API), #2 (Node.js Express Service), and #3 (Static Website on Nginx)**. Follow all formatting, Killercoda setup, and interview rules strictly.
+
 
 ---
 
