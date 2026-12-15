@@ -423,42 +423,267 @@ Here are the reference solutions, implementation steps, and command snippets for
 
 ---
 
-### Project 9: Compose Log Aggregation
-* **Objective:** Tail logs across all services simultaneously using `docker compose logs`.
-* **Solution / Steps:**
-  1. Run: `docker compose logs -f`
-  2. Observe combined output streams from all active containers in the stack.
+Here is a beginner-friendly, step-by-step guide in clean Markdown so you can copy it directly into your Obsidian notes and practice all four projects (Projects 9, 10, 11, and 12) on Docker Desktop.
+
+All four projects build smoothly inside one practice folder so you don't have to start over from scratch each time.
 
 ---
 
-### Project 10: Override File Pattern
-* **Objective:** Use `docker-compose.override.yml` to inject development settings over production defaults.
-* **Solution / Steps:**
-  1. Create `docker-compose.override.yml` with custom ports or debug environment variables.
-  2. Run `docker compose config` to verify the merged configuration output.
+# Docker Compose Hands-On Lab (Projects 9 to 12)
+
+### Before You Start: Folder Setup
+
+Open **Docker Desktop** (make sure the bottom-left icon is green) and open your terminal (WSL2 Ubuntu or Git Bash). Create a clean workspace folder:
+
+```bash
+mkdir -p ~/compose-mini-projects
+cd ~/compose-mini-projects
+
+```
+
+*Verification:* Run `pwd` to confirm you are inside `/home/<your-user>/compose-mini-projects`.
 
 ---
 
-### Project 11: Resource Limits in Compose
-* **Objective:** Enforce CPU and memory limits per service inside the compose file.
-* **Solution / Steps:**
-  1. Add resource deployment keys:
-     ```yaml
-     deploy:
-       resources:
-         limits:
-           cpus: '0.50'
-           memory: 256M
-     ```
+## Project 9: Compose Log Aggregation
+
+### What Is This & Why Do We Use It?
+
+When your app has multiple containers (like a web server + a database), checking logs one by one is slow. `docker compose logs` combines the live messages from **every container** into one color-coded screen so you can watch them talk to each other in real time.
+
+### Step 1: Create a Multi-Service `compose.yaml` File
+
+Create a file named `compose.yaml` with two services: a web server (`web`) and a background worker (`worker`) that prints a message every 3 seconds.
+
+```bash
+cat <<'EOF' > compose.yaml
+services:
+  web:
+    image: nginx:alpine
+    ports:
+      - "8085:80"
+
+  worker:
+    image: alpine:latest
+    command: sh -c "while true; do echo 'Worker heartbeat: processing queue...'; sleep 3; done"
+EOF
+
+```
+
+### Step 2: Start Both Containers in the Background
+
+```bash
+docker compose up -d
+
+```
+
+*(The `-d` flag stands for "detached", which runs containers in the background so you get your terminal prompt back.)*
+
+*Verification:* Run `docker compose ps` and confirm both `web-1` and `worker-1` show status `Up`.
+
+### Step 3: Watch Combined Live Logs
+
+```bash
+docker compose logs -f
+
+```
+
+*(The `-f` flag stands for "follow", which streams new logs live as they happen.)*
+
+### Step 4: Generate Web Traffic to See Both Streams Together
+
+Open a **second terminal window** (or open `http://localhost:8085` in your browser) and run:
+
+```bash
+curl http://localhost:8085
+
+```
+
+*Verification:* Look at your first terminal—you will see color-coded lines from `worker-1` (`Worker heartbeat...`) mixed live with HTTP `GET / 200` access logs from `web-1`.
+
+Press **`Ctrl + C`** in the log terminal to stop watching (your containers keep running safely in the background).
 
 ---
 
-### Project 12: Compose Troubleshooting Lab
-* **Objective:** Document a compose file syntax or dependency error and its resolution.
-* **Solution / Steps:**
-  * Write a short Markdown report detailing a common YAML indentation error or a port collision issue and how it was debugged using `docker compose config`.
+## Project 10: Override File Pattern (`compose.override.yaml`)
+
+### What Is This & Why Do We Use It?
+
+In real projects, your main `compose.yaml` holds clean **production defaults**. Instead of editing that main file on your laptop and accidentally pushing test settings to GitHub, Docker Compose automatically looks for a second file called `compose.override.yaml` (or `docker-compose.override.yml`) and **merges** your local development settings on top of it.
+
+### Step 1: Create `compose.override.yaml`
+
+Let's override the `web` service to add a development environment variable (`APP_ENV=local-dev`) and expose an extra local port (`8086:80`) without touching `compose.yaml`.
+
+```bash
+cat <<'EOF' > compose.override.yaml
+services:
+  web:
+    ports:
+      - "8086:80"
+    environment:
+      - APP_ENV=local-dev
+      - DEBUG_MODE=true
+EOF
+
+```
+
+### Step 2: Preview the Merged Configuration (Before Starting Anything)
+
+```bash
+docker compose config
+
+```
+
+*Verification:* Look at the output under `web:`. You will see **both** ports (`8085` from `compose.yaml` and `8086` from `compose.override.yaml`) plus your new `APP_ENV: local-dev` variable merged automatically.
+
+### Step 3: Apply the Override & Test It
+
+```bash
+docker compose up -d
+curl -I http://localhost:8086
+
+```
+
+*Verification:* Both `http://localhost:8085` and `http://localhost:8086` return `HTTP/1.1 200 OK`, and running `docker compose exec web env | grep APP_ENV` prints `APP_ENV=local-dev`.
+
+*(Clean up the override file before Project 11 so your workspace stays tidy: `rm compose.override.yaml`)*
 
 ---
+
+## Project 11: Resource Limits in Compose
+
+### What Is This & Why Do We Use It?
+
+By default, a single buggy container can eat 100% of your laptop's RAM and CPU, freezing Docker Desktop. Adding `deploy.resources.limits` puts a hard ceiling on how much CPU and memory a container is allowed to consume.
+
+### Step 1: Update `compose.yaml` with CPU and Memory Limits
+
+```bash
+cat <<'EOF' > compose.yaml
+services:
+  web:
+    image: nginx:alpine
+    ports:
+      - "8085:80"
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
+
+  worker:
+    image: alpine:latest
+    command: sh -c "while true; do echo 'Running within limits...'; sleep 5; done"
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
+EOF
+
+```
+
+*(Here, `0.50` means half of one CPU core, and `256M` caps memory at 256 Megabytes.)*
+
+### Step 2: Apply the Updated Limits
+
+```bash
+docker compose up -d
+
+```
+
+*Verification:* Docker recreates `web` and `worker` with the new limits.
+
+### Step 3: Verify Live Resource Caps
+
+Run `docker stats --no-stream` (or check the **Stats** tab inside Docker Desktop for the container):
+
+```bash
+docker stats --no-stream
+
+```
+
+*Verification:* Under the `MEM USAGE / LIMIT` column, `web-1` shows a cap of **`256MiB`** and `worker-1` shows **`128MiB`**.
+
+---
+
+## Project 12: Compose Troubleshooting Lab
+
+### What Is This & Why Do We Use It?
+
+YAML files are strict about spaces (tabs are forbidden, and wrong indentation breaks the structure). `docker compose config` acts like a spell-checker for your Compose file—it catches syntax, indentation, and port mistakes *before* you try to start containers.
+
+### Step 1: Intentionally Break the File (Simulate a Real Mistake)
+
+Run this command to create a broken file (`compose-broken.yaml`) with **two common beginner errors**: wrong indentation on `ports:` and a duplicate host port (`8085` used twice):
+
+```bash
+cat <<'EOF' > compose-broken.yaml
+services:
+  web-one:
+    image: nginx:alpine
+  ports:
+    - "8085:80"
+
+  web-two:
+    image: nginx:alpine
+    ports:
+      - "8085:80"
+EOF
+
+```
+
+### Step 2: Diagnose the Error Using `docker compose config`
+
+```bash
+docker compose -f compose-broken.yaml config
+
+```
+
+*Verification:* Instead of crashing mid-startup, Docker immediately prints:
+`validating .../compose-broken.yaml: (root) Additional property ports is not allowed`
+This tells you `ports:` was indented too far to the left (aligned with `web-one` instead of nested inside `web-one`).
+
+### Step 3: Fix the Indentation and Spot the Port Collision
+
+Fix the indentation, then test what happens when two services share host port `8085`:
+
+```bash
+cat <<'EOF' > compose-broken.yaml
+services:
+  web-one:
+    image: nginx:alpine
+    ports:
+      - "8085:80"
+
+  web-two:
+    image: nginx:alpine
+    ports:
+      - "8085:80"
+EOF
+
+docker compose -f compose-broken.yaml up -d
+
+```
+
+*Verification:* `web-one` starts, while `web-two` fails with: `Bind for 0.0.0.0:8085 failed: port is already allocated`. Changing `web-two`'s host port to `"8087:80"` resolves the collision completely.
+
+### Step 4: Clean Up Your Lab Workspace
+
+When you finish all four projects, stop and remove the practice containers cleanly:
+
+```bash
+docker compose -f compose-broken.yaml down 2>/dev/null || true
+docker compose down
+rm -f compose-broken.yaml
+
+```
+
+*Verification:* `docker compose ps` shows an empty list.
+
+---
+
 
 ### Project 13: Docker Hub Authentication
 * **Objective:** Authenticate local Docker client with Docker Hub securely using Access Tokens.
