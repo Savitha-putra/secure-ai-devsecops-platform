@@ -574,7 +574,10 @@ services:
 
   worker:
     image: alpine:latest
-    command: sh -c "while true; do echo 'Running within limits...'; sleep 5; done"
+    command:
+      - sh
+      - -c
+      - "while true; do echo 'Running within limits...'; sleep 5; done"
     deploy:
       resources:
         limits:
