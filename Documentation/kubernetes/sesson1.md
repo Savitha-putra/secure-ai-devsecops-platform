@@ -12,15 +12,86 @@ Because of the high volume of requirements (25 hands-on tasks, 25 home mini proj
 - Master essential `kubectl` imperative commands for cluster inspection and resource querying.
 - Verify cluster health and core component status.
 
-### 2. 2-Hour Time Plan
-| Time | Activity |
-|------|----------|
-| 0:00–0:15 | Intro: Container Orchestration & Kubernetes Architecture Overview |
-| 0:15–0:40 | Concept Demo: Control Plane Components (`api-server`, `etcd`, `controller-manager`, `scheduler`) & Worker Nodes (`kubelet`, `kube-proxy`, container runtime) |
-| 0:40–1:40 | Hands-on: 25 Killercoda / Minikube Tasks (`kubectl` Mastery & Cluster Setup) |
-| 1:40–1:55 | Mini Project Review & Industry Task Discussion |
-| 1:55–2:00 | Recap and Session 2 Preview (Pods & Deployments) |
+In Kubernetes, a **Context** tells `kubectl` *which cluster* to talk to (and as which user), while a **Namespace** divides a single cluster into isolated virtual folders for organizing your workloads.
 
+---
+
+### 1. Context vs. Namespace (Simple Analogy)
+
+Think of Kubernetes like an office building complex:
+
+* **Cluster:** A specific office building (e.g., `kind-riyadh-airgap`, `kind-prod-lab`, or `eks-prod`).
+* **User:** Your security badge/credentials (`kind-riyadh-airgap-admin`).
+* **Namespace:** A specific department floor inside that building (e.g., `default`, `kube-system`, or `regulated-payments`).
+* **Context:** A saved shortcut in your `~/.kube/config` file that bundles all three together:
+
+$$\text{Context} = \text{Cluster} + \text{User} + \text{Default Namespace}$$
+
+
+
+| Feature | Kubernetes Context | Kubernetes Namespace |
+| --- | --- | --- |
+| **Where it lives** | Locally on your laptop inside `~/.kube/config` | Inside the Kubernetes cluster (`etcd` database) |
+| **What it selects** | Which **cluster** and **user** `kubectl` connects to (plus optional default namespace) | Which **logical partition** inside that cluster holds your Pods, Services, and Secrets |
+| **Example names** | `kind-riyadh-airgap`, `kind-prod-lab`, `docker-desktop` | `default`, `kube-system`, `regulated-payments`, `lab-scenarios` |
+| **If omitted** | Uses `current-context` from `~/.kube/config` | Defaults to the `default` namespace (unless your context specifies another) |
+
+---
+
+### 2. How to Check Which Context & Namespace You Are Currently In
+
+Run these commands in your WSL2 Ubuntu terminal:
+
+#### A. Check Your Active Context (Which Cluster You Are Talking To)
+
+```bash
+kubectl config current-context
+
+```
+
+*Example output:* `kind-prod-lab`
+
+#### B. Check Your Active Namespace (Where Commands Run by Default)
+
+```bash
+kubectl config view --minify --output 'jsonpath={..namespace}'; echo
+
+```
+
+* **If it prints a name** (such as `lab-scenarios` or `regulated-payments`), all your `kubectl` commands automatically run inside that namespace.
+* **If it prints a blank line**, your context has no custom namespace set, which means `kubectl` is using the **`default`** namespace.
+
+#### C. View All Contexts, Clusters, and Namespaces in One Table
+
+```bash
+kubectl config get-contexts
+
+```
+
+*Example output:*
+
+```text
+CURRENT   NAME                  CLUSTER               AUTHINFO              NAMESPACE
+*         kind-prod-lab         kind-prod-lab         kind-prod-lab         lab-scenarios
+          kind-riyadh-airgap    kind-riyadh-airgap    kind-riyadh-airgap    regulated-payments
+
+```
+
+The row marked with an asterisk (`*`) under `CURRENT` shows both your active cluster and your active default namespace.
+
+---
+
+### 3. How to Switch Contexts or Namespaces Safely
+
+| Goal | Command |
+| --- | --- |
+| **Switch to a different cluster/context** | `kubectl config use-context <context-name>` |
+| **Change default namespace for current context** | `kubectl config set-context --current --namespace=<namespace-name>` |
+| **Reset namespace back to `default**` | `kubectl config set-context --current --namespace=default` |
+| **Run a single command in another namespace without switching** | `kubectl get pods -n <namespace-name>` |
+| **List all namespaces in the current cluster** | `kubectl get namespaces` (or `kubectl get ns`) |
+
+> **Production Safety Tip:** Always run `kubectl config current-context` and check your namespace before running `kubectl delete` or `kubectl apply`—especially when switching between local Kind clusters and staging/production clusters.
 ### 3. Industry Task
 **Cluster Bootstrap & Health Verification:**
 "Your platform engineering team has provisioned a new Kubernetes environment on Minikube/AWS EKS. Ops has asked you to verify that the cluster control plane is healthy, check all system namespaces and worker nodes, and use `kubectl` CLI commands to extract node resource details and cluster version metadata before application deployments begin."
