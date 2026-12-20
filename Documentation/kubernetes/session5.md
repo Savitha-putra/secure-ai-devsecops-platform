@@ -1330,7 +1330,207 @@ helm history web-dev -n dev
 Package the final chart (`helm package ./capstone-chart`), install it cleanly (`helm upgrade --install capstone ./capstone-chart-0.1.0.tgz -n capstone --create-namespace`), verify with `helm test` / `kubectl get all,pvc,hpa`, and push the full repo with a clean `README.md` to GitHub!
 
 ```
+Here is **Session 5 – Part E: 30 Interview Questions & In-Depth Answers** covering **Kubernetes Storage, Autoscaling, and Helm**.
+
+It is formatted cleanly inside a single Markdown block so you can paste it straight into your GitHub `README.md`.
+
+```markdown
+# Session 5 (Part E): 30 Interview Questions & In-Depth Answers
+
+> **Interview Tip:** These questions progress from **Fresher / L1** fundamentals to **Mid-Senior / DevOps Engineer** scenario-based troubleshooting. When answering in interviews, always follow the pattern: **Definition → How it works → Real-world use case / Gotcha**.
+
+---
+
+## Module 1: Kubernetes Storage Interview Questions (Q1–Q10)
+
+### Q1. What is the difference between a `PersistentVolume` (`PV`) and a `PersistentVolumeClaim` (`PVC`)?
+* **Answer:** A **PV** is a cluster-wide storage resource (an actual disk, EBS volume, NFS share, or local path) provisioned by an administrator or dynamically by a StorageClass. A **PVC** is a namespaced request by a user or application asking for a specific size and access mode (e.g., `10Gi`, `ReadWriteOnce`).
+* **Analogy:** A PV is a hotel room; a PVC is a guest's reservation ticket matching the room type.
+
+### Q2. What is the difference between Static and Dynamic Volume Provisioning?
+* **Answer:**
+  * **Static Provisioning:** An admin manually pre-creates a pool of PVs. When a PVC is created, Kubernetes binds it to an existing available PV.
+  * **Dynamic Provisioning:** No PV is pre-created. When a PVC specifies a `storageClassName`, the StorageClass's CSI (Container Storage Interface) provisioner automatically creates the underlying cloud disk, registers the PV object, and binds it to the PVC.
+
+### Q3. Explain the Kubernetes Access Modes (`RWO`, `ROX`, `RWX`, `RWOP`).
+* **Answer:**
+  * **`ReadWriteOnce` (`RWO`):** Can be mounted read-write by a **single node** (multiple Pods on that same node can share it). Common for block storage (AWS EBS, Azure Disk).
+  * **`ReadOnlyMany` (`ROX`):** Can be mounted read-only by **multiple nodes** simultaneously.
+  * **`ReadWriteMany` (`RWX`):** Can be mounted read-write by **multiple nodes** simultaneously. Requires shared network filesystems (AWS EFS, Azure Files, NFS).
+  * **`ReadWriteOncePod` (`RWOP`):** Can be mounted read-write by a **single Pod** only across the entire cluster.
+
+### Q4. Why does `volumeBindingMode: WaitForFirstConsumer` matter in multi-AZ cloud clusters?
+* **Answer:** With `Immediate` binding, a cloud disk (like AWS EBS) is created the moment the PVC is submitted—potentially in Availability Zone `us-east-1a`. If the Pod later gets scheduled on a node in `us-east-1b`, the Pod cannot attach the disk and stays stuck in `Pending`. **`WaitForFirstConsumer`** delays provisioning until the scheduler places the Pod, ensuring the disk is created in the exact same AZ as the node.
+
+### Q5. What happens to the underlying data when you delete a PVC?
+* **Answer:** It depends on the PV's **`persistentVolumeReclaimPolicy`**:
+  * **`Retain`:** The PVC is deleted, the PV moves to **`Released`** state, and the data remains intact on disk. An admin must manually recover or clean it. *(Best for production databases.)*
+  * **`Delete`:** Both the PV object and the underlying storage volume/cloud disk are automatically deleted.
+
+### Q6. A PV is stuck in `Released` state after a PVC was deleted. How do you make it reusable?
+* **Answer:** By default, Kubernetes preserves `spec.claimRef` on a `Retain` PV so no new PVC accidentally mounts the old app's data. After verifying/backing up the data, remove `spec.claimRef`:
+  ```bash
+  kubectl patch pv <pv-name> --type='json' -p='[{"op":"remove","path":"/spec/claimRef"}]'
+
+```
+
+Its status transitions back to `Available`.
+
+### Q7. Why does a PVC get stuck in `Terminating` when you run `kubectl delete pvc`?
+
+* **Answer:** Because of the **`kubernetes.io/pvc-protection`** finalizer. As long as at least one Pod is actively mounting that PVC, Kubernetes blocks deletion to prevent live data corruption. Delete the consuming Pod first, and the PVC will finish terminating.
+
+### Q8. What is the difference between `emptyDir` and `hostPath`?
+
+* **Answer:**
+* **`emptyDir`:** Created empty when a Pod is assigned to a node, lives for the lifetime of that Pod, and is deleted when the Pod is deleted. Great for sharing temporary files between containers inside the same Pod.
+* **`hostPath`:** Mounts a specific file or directory directly from the host node's filesystem into the Pod. Data survives Pod deletion on that node, but poses security risks and breaks portability if the Pod reschedules to another node.
 
 
+
+### Q9. What happens when you mount a ConfigMap using `subPath` vs without `subPath`?
+
+* **Answer:** Without `subPath`, mounting a ConfigMap at `/etc/nginx/conf.d/` hides all existing files inside that directory. With `subPath`, only the single specified file is mounted, preserving the rest of the directory. **Trade-off:** ConfigMap updates are **not** automatically synced/hot-reloaded inside the container when using `subPath`.
+
+### Q10. Why do `StatefulSets` use `volumeClaimTemplates` instead of a regular shared PVC?
+
+* **Answer:** A regular `Deployment` shares a single PVC across all replicas, which causes data corruption for databases. A `StatefulSet` uses `volumeClaimTemplates` so every replica (`db-0`, `db-1`, `db-2`) automatically receives its own dedicated, sticky PVC (`data-db-0`, `data-db-1`, `data-db-2`) that reattaches to the same Pod identity even after crashes or restarts.
+
+---
+
+## Module 2: Kubernetes Autoscaling Interview Questions (Q11–Q20)
+
+### Q11. Explain the difference between HPA, VPA, and Cluster Autoscaler (CA).
+
+* **Answer:**
+* **HPA (Horizontal Pod Autoscaler):** Scales the **number of Pod replicas** out/in based on CPU, memory, or custom metrics.
+* **VPA (Vertical Pod Autoscaler):** Scales **CPU/memory requests and limits** up/down for individual Pods (typically requires restarting the Pod).
+* **CA (Cluster Autoscaler):** Scales the **number of Worker Nodes** in the cluster up when Pods are stuck in `Pending` due to insufficient resources, and down when nodes are underutilized.
+
+
+
+### Q12. What are the two mandatory prerequisites for a CPU-based HPA to work?
+
+* **Answer:**
+1. **Metrics Server** must be installed and healthy (`kubectl top nodes` and `kubectl top pods` must return data).
+2. The target Pod spec **must define `resources.requests.cpu`** so Kubernetes has a denominator to calculate utilization percentage.
+
+
+
+### Q13. How does HPA calculate the desired number of replicas?
+
+* **Answer:**
+```text
+desiredReplicas = ceil[ currentReplicas * ( currentMetricValue / desiredMetricValue ) ]
+
+```
+
+
+*Example:* `currentReplicas = 2`, `currentCPU = 120%`, `desiredCPU = 60%` → `ceil[2 * (120 / 60)] = 4` replicas.
+
+### Q14. What causes `TARGETS` to display `<unknown>/50%` in `kubectl get hpa`?
+
+* **Answer:** The two most common causes are:
+1. Missing `resources.requests.cpu` on the Deployment/Pod template (`FailedGetResourceMetric`).
+2. **Metrics Server** is missing, unhealthy, or unreachable (`FailedGetResourceMetric: unable to get metrics`).
+Always run `kubectl describe hpa <name>` to read the exact event reason.
+
+
+
+### Q15. What is "flapping" (thrashing) in HPA, and how do you prevent it?
+
+* **Answer:** Flapping occurs when traffic oscillates rapidly, causing HPA to repeatedly spin up and tear down Pods every minute. It is prevented using **stabilization windows** (`behavior.scaleDown.stabilizationWindowSeconds`, default `300s` / 5 minutes) and rate-limiting **policies** (`Pods` or `Percent` per `periodSeconds`).
+
+### Q16. Can you run HPA and VPA together on the same Deployment?
+
+* **Answer:** **Never on the same metric (CPU/Memory)**, because they will conflict—VPA tries to increase Pod size while HPA simultaneously tries to add more Pods. You *can* use them together if **VPA is set to `updateMode: Off`** (recommendations only) or if HPA scales on **custom/external metrics** (like HTTP requests per second or queue depth) while VPA manages CPU/Memory.
+
+### Q17. When multiple metrics (e.g., CPU and Memory) are configured in an `autoscaling/v2` HPA, how does Kubernetes decide the replica count?
+
+* **Answer:** Kubernetes calculates the desired replica count for **each metric independently** and chooses the **highest (maximum)** value to ensure the application remains safely provisioned.
+
+### Q18. Why is memory-based HPA generally harder to tune than CPU-based HPA?
+
+* **Answer:** Unlike CPU, which drops immediately when traffic stops, many runtimes (like JVM/Java or Python) hold onto allocated heap memory for garbage collection or caching. As a result, memory usage stays high after a spike, preventing HPA from scaling back down promptly.
+
+### Q19. How does Cluster Autoscaler handle a Pod stuck in `Pending` due to an Affinity rule or missing PVC?
+
+* **Answer:** Cluster Autoscaler **only** triggers a node scale-up when a Pod is `Pending` due to **insufficient compute resources (CPU/RAM)**. It simulates scheduling before launching a new VM—if adding a node wouldn't resolve the scheduling constraint, it will not scale up.
+
+### Q20. What is the role of a `PodDisruptionBudget` (`PDB`) during autoscaling?
+
+* **Answer:** When Cluster Autoscaler decides to scale down and drain an underutilized node, it checks `PodDisruptionBudgets` (`minAvailable` or `maxUnavailable`). If evicting a Pod would violate the PDB, CA respects the budget and delays draining that node so application availability isn't broken.
+
+---
+
+## Module 3: Helm Interview Questions (Q21–Q30)
+
+### Q21. What is the difference between a Helm Chart, a Repository, and a Release?
+
+* **Answer:**
+* **Chart:** The packaged bundle of YAML templates, `Chart.yaml`, and default `values.yaml`.
+* **Repository:** A remote server hosting packaged `.tgz` charts (e.g., Bitnami, JFrog Artifactory, Harbor).
+* **Release:** A specific **running instance** of a chart deployed inside a Kubernetes cluster. You can have multiple independent releases of the same chart (e.g., `dev-app`, `prod-app`).
+
+
+
+### Q22. What was the biggest architectural change from Helm 2 to Helm 3?
+
+* **Answer:** Helm 3 **completely removed Tiller** (the server-side component that required broad cluster-admin RBAC privileges). Helm 3 interacts directly with the Kubernetes API server using the user's own `kubeconfig` permissions and stores release state inside **Secrets** (not ConfigMaps) in the release's namespace.
+
+### Q23. Where does Helm 3 store release history and state?
+
+* **Answer:** Inside the release's namespace as base64-encoded, gzipped **Kubernetes Secrets** labeled with `owner=helm` (`kubectl get secrets -n <ns> -l owner=helm`).
+
+### Q24. Explain Helm value precedence from lowest to highest priority.
+
+* **Answer:**
+1. Default `values.yaml` inside the chart (lowest)
+2. Parent chart's `values.yaml` (if using sub-charts)
+3. Values files passed with `-f / --values` (if multiple `-f` flags are used, the **rightmost** file wins)
+4. Inline overrides passed with `--set` (**highest** priority)
+
+
+
+### Q25. What is the difference between `helm template`, `helm install --dry-run --debug`, and `helm lint`?
+
+* **Answer:**
+* **`helm lint`:** Checks chart syntax, metadata, and best practices locally.
+* **`helm template`:** Renders Go templates into final Kubernetes YAML locally—does **not** require a running cluster.
+* **`helm install --dry-run --debug`:** Renders templates *and* sends them to the Kubernetes API server for validation without actually creating resources.
+
+
+
+### Q26. Why is `helm upgrade --install --atomic` recommended in CI/CD pipelines?
+
+* **Answer:**
+* **`--install`:** Makes the command idempotent (installs on first run, upgrades on subsequent runs).
+* **`--atomic`:** Automatically rolls back the release to the previous healthy revision if the upgrade fails or Pods fail to become ready before `--timeout` expires.
+
+
+
+### Q27. How does `helm rollback <release> <revision>` work under the hood?
+
+* **Answer:** It does **not** erase history. Rolling back from Revision `3` to Revision `1` actually creates a **new Revision `4`** containing the exact manifests and values from Revision `1`.
+
+### Q28. What are Helm Hooks, and give a real-world use case?
+
+* **Answer:** Helm Hooks allow you to run specific Kubernetes resources (typically `Jobs`) at key points in a release lifecycle (`pre-install`, `post-install`, `pre-upgrade`, `post-upgrade`) using annotations like `"helm.sh/hook": pre-upgrade`.
+* *Use case:* Running database schema migrations or checking external API connectivity **before** rolling out a new application version.
+
+### Q29. Why doesn't a Pod restart automatically when you only change a ConfigMap inside a Helm chart?
+
+* **Answer:** Because the Deployment's Pod template spec itself did not change, Kubernetes doesn't trigger a rolling update. The standard Helm solution is adding a checksum annotation to `spec.template.metadata.annotations`:
+```yaml
+checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+
+```
+
+
+Whenever the ConfigMap changes, the SHA-256 hash changes, forcing a clean rolling restart.
+
+### Q30. What happens to PVCs when you run `helm uninstall <release>`?
+
+* **Answer:** By default, many charts (especially databases like PostgreSQL/MySQL) protect data by **not deleting PVCs** during `helm uninstall` (or using the `"helm.sh/resource-policy": keep` annotation). Admins must manually delete orphaned PVCs if they truly want to wipe the data.
 
 
