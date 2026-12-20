@@ -934,6 +934,402 @@ kubectl delete sc prod-local
 kubectl delete pv manual-pv
 
 ```
+Here is **Session 5 – Part D: 25 Home Mini-Projects with In-Depth Solutions** covering **Storage, Autoscaling, and Helm**.
+
+Everything is formatted cleanly inside a single Markdown block so you can copy and paste it straight into your GitHub `README.md`.
+
+```markdown
+# Session 5 (Part D): 25 Home Mini-Projects & In-Depth Solutions
+
+> **How to use these projects:** Assign 2–3 mini-projects per weekend or have students pick 5 to build and showcase in their GitHub portfolio. Every project runs locally on **Kind / Minikube (WSL2)** or **Killercoda**.
+
+---
+
+## Module 1: Storage Mini-Projects (Projects 1–9)
+
+### Project 1: Persistent Blog Site (Nginx + PVC)
+**Challenge:** Deploy an Nginx blog whose HTML content is stored on a `1Gi` PVC. Update the blog post, delete the Pod, and prove the new post survives.
+
+**Solution & Architecture:**
+1. Create a PVC (`blog-pvc`, `1Gi`, `ReadWriteOnce`).
+2. Create a Deployment (`blog-web`) mounting `blog-pvc` at `/usr/share/nginx/html`.
+3. Exec into the Pod and write an HTML page to `/usr/share/nginx/html/index.html`.
+4. Delete the Pod (`kubectl delete pod -l app=blog-web`).
+5. **Key Takeaway:** Because the Deployment recreates the Pod and reattaches `blog-pvc`, the blog post remains live with zero data loss.
+
+---
+
+### Project 2: Sidecar Log Processor (`emptyDir`)
+**Challenge:** Build a Pod with an `app` container generating mock JSON logs every 3 seconds and a `log-shipper` sidecar container filtering only `ERROR` lines into a second file.
+
+**Solution & Architecture:**
+1. Define an `emptyDir: {}` volume named `shared-logs`.
+2. Mount `shared-logs` at `/var/log/app` in both containers.
+3. `app` runs: `while true; do echo '{"level":"ERROR","msg":"db timeout"}' >> /var/log/app/app.log; sleep 3; done`
+4. `log-shipper` runs: `tail -f /var/log/app/app.log | grep ERROR`
+5. **Key Takeaway:** `emptyDir` is the cleanest way for tightly coupled helper containers inside the same Pod to exchange temporary files at disk speed.
+
+---
+
+### Project 3: Disaster Recovery Drill (`Retain` Reclaim Policy)
+**Challenge:** Simulate a junior engineer accidentally deleting a production PVC, then recover the data without losing a single byte.
+
+**Solution & Architecture:**
+1. Create a `StorageClass` with `reclaimPolicy: Retain`.
+2. Create a PV, bind a PVC, write `"CRITICAL_DATA_2026"` inside a Pod, then delete both the Pod and PVC.
+3. Observe the PV status becomes **`Released`** (data is safe on disk).
+4. Recover by removing `claimRef`:
+   ```bash
+   kubectl patch pv <pv-name> --type='json' -p='[{"op":"remove","path":"/spec/claimRef"}]'
+
+```
+
+5. Create a brand-new PVC bound to that PV, mount it in a recovery Pod, and verify `"CRITICAL_DATA_2026"` is still there.
+
+---
+
+### Project 4: Database Init Script Injection (`subPath` + ConfigMap)
+
+**Challenge:** Run PostgreSQL (`postgres:16-alpine`) and automatically seed a `users` table on startup by mounting `init.sql` into `/docker-entrypoint-initdb.d/init.sql` using `subPath`.
+
+**Solution & Architecture:**
+
+1. Create a ConfigMap containing `init.sql`:
+```bash
+kubectl create configmap pg-init --from-literal=init.sql="CREATE TABLE users(id INT, name TEXT);"
+
+```
+
+
+2. Mount the ConfigMap with `mountPath: /docker-entrypoint-initdb.d/init.sql` and `subPath: init.sql`.
+3. Provide `POSTGRES_PASSWORD` via a Secret and mount a PVC at `/var/lib/postgresql/data`.
+4. **Key Takeaway:** Using `subPath` prevents overwriting other files in `/docker-entrypoint-initdb.d/`.
+
+---
+
+### Project 5: RAM-Backed Fast Cache (`emptyDir` with `medium: Memory`)
+
+**Challenge:** Configure a Pod with a `128Mi` RAM disk at `/dev/shm-cache` and verify `df -h` reports `tmpfs`.
+
+**Solution & Architecture:**
+
+```yaml
+volumes:
+  - name: fast-cache
+    emptyDir:
+      medium: Memory
+      sizeLimit: 128Mi
+
+```
+
+**Key Takeaway:** Ideal for ultra-fast temporary processing, but every megabyte written counts against the container's `resources.limits.memory`—exceeding it triggers **`OOMKilled` (exit code 137)**.
+
+---
+
+### Project 6: Read-Only Config & Static Asset Hardening
+
+**Challenge:** Deploy a web app where the root filesystem is read-only (`readOnlyRootFilesystem: true`), while writable temp folders (`/tmp`, `/var/cache/nginx`) use `emptyDir`.
+
+**Solution & Architecture:**
+
+1. Set `securityContext.readOnlyRootFilesystem: true` on the container.
+2. Mount `emptyDir` volumes at `/tmp` and `/var/cache/nginx`.
+3. **Key Takeaway:** Hardens containers against attackers trying to drop malware scripts onto the filesystem.
+
+---
+
+### Project 7: Automated Backup CronJob for a PVC
+
+**Challenge:** Build a Kubernetes `CronJob` running every 5 minutes that mounts an app's PVC as `readOnly: true` and tars up its files into a backup PVC.
+
+**Solution & Architecture:**
+
+1. Mount `app-pvc` at `/source` (`readOnly: true`) and `backup-pvc` at `/backups`.
+2. Command: `tar -czf /backups/backup-$(date +%s).tar.gz -C /source .`
+3. **Key Takeaway:** Mounting source storage read-only guarantees backup jobs can never accidentally corrupt live application data.
+
+---
+
+### Project 8: Multi-Replica StatefulSet Storage Verification
+
+**Challenge:** Deploy a 3-replica `StatefulSet` where each Pod writes its own hostname (`app-0`, `app-1`, `app-2`) into `/data/id.txt`, scale down to `1`, then scale back up to `3`.
+
+**Solution & Architecture:**
+
+1. Use `volumeClaimTemplates` to auto-generate `data-app-0`, `data-app-1`, `data-app-2`.
+2. Scale down: `kubectl scale sts app --replicas=1` (PVCs for `1` and `2` remain untouched!).
+3. Scale back up to `3` and verify `app-1` and `app-2` immediately reattach their original `id.txt` files.
+
+---
+
+### Project 9: Pod Metadata Audit Writer (Downward API Volume)
+
+**Challenge:** Mount a Pod's `metadata.name`, `metadata.namespace`, and `metadata.labels` as files inside `/etc/pod-meta` and print them cleanly on startup.
+
+**Solution & Architecture:**
+Use `volumes[].downwardAPI.items` with `fieldRef` pointing to `metadata.name`, `metadata.namespace`, and `metadata.labels`.
+**Key Takeaway:** Exposes Kubernetes context directly as files without giving the app RBAC permissions to query the API server.
+
+---
+
+## Module 2: Autoscaling Mini-Projects (Projects 10–17)
+
+### Project 10: Flash-Sale Web Auto-Scaler (HPA + Load Generator)
+
+**Challenge:** Deploy `registry.k8s.io/hpa-example`, configure HPA (`min: 1`, `max: 8`, target CPU `40%`), blast it with load until it hits `>= 4` replicas, and record the scale-up/scale-down timeline.
+
+**Solution & Architecture:**
+
+1. Set `resources.requests.cpu: 200m` and `limits.cpu: 500m`.
+2. Attach `autoscaling/v2` HPA with `stabilizationWindowSeconds: 0` on `scaleUp` and `60` on `scaleDown`.
+3. Run load generator: `while sleep 0.01; do wget -q -O- http://php-apache; done`.
+4. **Key Takeaway:** Fast scale-up protects users during spikes; slower scale-down prevents flapping.
+
+---
+
+### Project 11: Multi-Metric Safety Net (CPU + Memory HPA)
+
+**Challenge:** Build an HPA that monitors both CPU (`50%`) and Memory (`75%`), ensuring Kubernetes scales up whenever *either* metric crosses its threshold.
+
+**Solution & Architecture:**
+Define both `cpu` and `memory` inside `spec.metrics[]`. Remember: Kubernetes calculates desired replicas for each metric separately and **chooses the maximum value**.
+
+---
+
+### Project 12: Conservative Database-Safe Scale-Up
+
+**Challenge:** Prevent a sudden traffic spike from spawning 20 Pods at once and crashing your backend database.
+
+**Solution & Architecture:**
+
+```yaml
+behavior:
+  scaleUp:
+    selectPolicy: Min
+    policies:
+      - type: Pods
+        value: 2
+        periodSeconds: 60
+      - type: Percent
+        value: 50
+        periodSeconds: 60
+
+```
+
+**Key Takeaway:** `selectPolicy: Min` picks the smaller allowed jump (`+2 Pods` or `+50%` per minute), smoothing out connection storms.
+
+---
+
+### Project 13: Graceful Scale-Down with `preStop` Hook + HPA
+
+**Challenge:** Ensure Pods finishing active HTTP requests aren't abruptly killed when HPA scales down.
+
+**Solution & Architecture:**
+Add a `lifecycle.preStop` hook (`sleep 15`) and `terminationGracePeriodSeconds: 30` to the Deployment template alongside HPA.
+**Key Takeaway:** Gives Kubernetes time to remove the Pod IP from Service Endpoints while in-flight requests finish cleanly.
+
+---
+
+### Project 14: Scheduled Maintenance Pinning Script
+
+**Challenge:** Write a short Bash script that pins an HPA to `min=4, max=4` before a release and restores `min=2, max=10` afterward.
+
+**Solution & Architecture:**
+
+```bash
+# Pin before deploy
+kubectl patch hpa my-app-hpa --type='merge' -p '{"spec":{"minReplicas":4,"maxReplicas":4}}'
+# Restore after deploy
+kubectl patch hpa my-app-hpa --type='merge' -p '{"spec":{"minReplicas":2,"maxReplicas":10}}'
+
+```
+
+---
+
+### Project 15: High-Availability Node Drain Simulator (PDB + Drain)
+
+**Challenge:** Run 4 replicas of Nginx with a `PodDisruptionBudget` (`minAvailable: 3`), then run `kubectl drain <worker-node> --ignore-daemonsets` and observe how Kubernetes respects your PDB.
+
+**Solution & Architecture:**
+
+```yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: web-pdb
+spec:
+  minAvailable: 3
+  selector:
+    matchLabels:
+      app: web
+
+```
+
+**Key Takeaway:** Protects apps during Cluster Autoscaler scale-downs and node upgrades by refusing to evict Pods below the safe threshold.
+
+---
+
+### Project 16: Missing Request Troubleshooting Lab
+
+**Challenge:** Intentionally deploy an HPA with no `resources.requests.cpu`, capture the exact `FailedGetResourceMetric` event, fix it via `kubectl set resources`, and watch `TARGETS` turn from `<unknown>/50%` to `0%/50%`.
+
+**Solution & Architecture:**
+
+```bash
+kubectl set resources deployment <name> --requests=cpu=100m --limits=cpu=250m
+kubectl get hpa -w
+
+```
+
+---
+
+### Project 17: Right-Sizing Audit Report Script
+
+**Challenge:** Write a one-liner/script comparing `kubectl top pods` actual usage against configured `requests.cpu` and `requests.memory` to identify over-provisioned Pods.
+
+**Solution & Architecture:**
+
+```bash
+kubectl top pods --all-namespaces --sort-by=memory | head -n 15
+kubectl get pods -o custom-columns=NAME:.metadata.name,CPU_REQ:.spec.containers[0].resources.requests.cpu,MEM_REQ:.spec.containers[0].resources.requests.memory
+
+```
+
+**Key Takeaway:** This mirrors how VPA (`updateMode: Off`) helps platform teams cut cloud bills by right-sizing requests.
+
+---
+
+## Module 3: Helm Mini-Projects (Projects 18–25)
+
+### Project 18: Build a Complete Custom Web App Helm Chart
+
+**Challenge:** Create a reusable chart (`my-webapp`) from scratch containing `Chart.yaml`, `values.yaml`, `deployment.yaml`, `service.yaml`, and `NOTES.txt`.
+
+**Solution & Architecture:**
+
+1. Run `helm create my-webapp`.
+2. Customize `image.repository`, `service.port`, and resource limits in `values.yaml`.
+3. Validate with `helm lint ./my-webapp` and inspect output with `helm template test ./my-webapp`.
+
+---
+
+### Project 19: Multi-Environment Promotion (`dev`, `qa`, `prod`)
+
+**Challenge:** Deploy the exact same `my-webapp` chart into 3 namespaces (`dev`, `qa`, `prod`) using `values-dev.yaml`, `values-qa.yaml`, and `values-prod.yaml`.
+
+**Solution & Architecture:**
+
+* `values-dev.yaml`: `replicaCount: 1`, `autoscaling.enabled: false`
+* `values-qa.yaml`: `replicaCount: 2`, `autoscaling.enabled: false`
+* `values-prod.yaml`: `replicaCount: 3`, `autoscaling.enabled: true`, `minReplicas: 3`, `maxReplicas: 10`
+Deploy idempotently:
+
+```bash
+helm upgrade --install web-prod ./my-webapp -n prod --create-namespace -f values-prod.yaml
+
+```
+
+---
+
+### Project 20: Secret-Safe Helm Values with `--set`
+
+**Challenge:** Pass a database password into a Helm chart template without ever committing plaintext passwords to `values.yaml` in Git.
+
+**Solution & Architecture:**
+In `templates/secret.yaml`, render `{{ .Values.dbPassword | b64enc | quote }}` and pass the value at deploy time:
+
+```bash
+helm upgrade --install api ./my-webapp --set dbPassword="$DB_PASSWORD"
+
+```
+
+**Key Takeaway:** Keeps Git repositories clean and secret-free (works smoothly with GitHub Actions / Jenkins secrets).
+
+---
+
+### Project 21: Conditional Toggle for Optional Components (`if/end`)
+
+**Challenge:** Add a boolean flag `persistence.enabled` in `values.yaml` so a PVC is created *only* when `persistence.enabled: true`.
+
+**Solution & Architecture:**
+Wrap `templates/pvc.yaml` in:
+
+```yaml
+{{- if .Values.persistence.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+...
+{{- end }}
+
+```
+
+Test both states with `helm template --set persistence.enabled=false` and `true`.
+
+---
+
+### Project 22: Automated ConfigMap Rollout Trigger (`sha256sum`)
+
+**Challenge:** Force Deployment Pods to automatically restart whenever a ConfigMap inside the Helm chart changes.
+
+**Solution & Architecture:**
+Add this annotation inside `spec.template.metadata.annotations` in `templates/deployment.yaml`:
+
+```yaml
+checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+
+```
+
+**Key Takeaway:** Because the checksum hash changes whenever `configmap.yaml` changes, Kubernetes automatically triggers a rolling update of the Pods.
+
+---
+
+### Project 23: Helm Hook for Pre-Upgrade Database Check
+
+**Challenge:** Add a Helm `pre-upgrade` Job hook that runs a quick echo/connectivity check before upgrading the main Deployment.
+
+**Solution & Architecture:**
+Add these annotations to a Job YAML inside `templates/pre-upgrade-job.yaml`:
+
+```yaml
+annotations:
+  "helm.sh/hook": pre-upgrade
+  "helm.sh/hook-delete-policy": hook-succeeded
+
+```
+
+**Key Takeaway:** Helm runs the hook Job *before* applying the new Deployment, and cleans up the Job automatically once it succeeds.
+
+---
+
+### Project 24: Helm Release Rollback Drill
+
+**Challenge:** Deliberately deploy a broken image tag (`nginx:does-not-exist`) using `helm upgrade --atomic --timeout 60s` and watch Helm automatically roll back to the last healthy revision.
+
+**Solution & Architecture:**
+
+```bash
+helm upgrade web-dev ./my-webapp -n dev --set image.tag=does-not-exist --atomic --timeout 60s
+helm history web-dev -n dev
+
+```
+
+**Key Takeaway:** `--atomic` is a lifesaver in CI/CD pipelines—if a release fails to become ready within the timeout, Helm automatically reverts it.
+
+---
+
+### Project 25: Full Stack Capstone Chart (App + PVC + HPA + Service)
+
+**Challenge:** Combine everything from Session 5 into one single Helm chart:
+
+* Configurable `Deployment` with CPU/memory requests & limits
+* Optional `PersistentVolumeClaim` (`persistence.enabled`)
+* Optional `HorizontalPodAutoscaler` (`autoscaling.enabled`)
+* `Service` + custom `NOTES.txt` printing the exact `kubectl port-forward` command
+
+**Solution & Architecture:**
+Package the final chart (`helm package ./capstone-chart`), install it cleanly (`helm upgrade --install capstone ./capstone-chart-0.1.0.tgz -n capstone --create-namespace`), verify with `helm test` / `kubectl get all,pvc,hpa`, and push the full repo with a clean `README.md` to GitHub!
+
+```
 
 
 
