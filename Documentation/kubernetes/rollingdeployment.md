@@ -108,3 +108,289 @@ kubectl get pods -l app=web-recreate -w
 * **Can users tolerate downtime?** → Yes, and `v1`/`v2` can't coexist → **Recreate**.
 * **Do users need uptime during updates?** → Yes, and releases are backward-compatible → **Rolling Update** (with `maxUnavailable: 0` + `readinessProbe`).
 
+
+Here is a complete, GitHub-ready Markdown guide with **real YAML files**, **step-by-step execution commands**, and **visual explanations** for each of those three `Recreate` scenarios, plus a side-by-side comparison demo for the **Rolling vs. Recreate** decision check.
+
+You can copy this directly into your `README.md` or run it live on your 3-node iximiuz `k8s-omni` cluster.
+
+```markdown
+# Deep Dive: When to Use `Recreate` Strategy (With YAML & Step-by-Step Labs)
+
+Let's prepare a dedicated namespace for these labs:
+```bash
+kubectl create ns recreate-scenarios
+
+```
+
+---
+
+## Scenario 1: Non-Critical Internal Tools (Maintenance Window Updates)
+
+### Real-World Example
+
+An **internal HR leave-portal**, **batch report viewer**, or **Swagger/Admin dashboard** used only by employees during 9 AM–6 PM office hours. Updating it at 11 PM with a 15-second restart has zero business impact, and you don't want old and new versions running together showing conflicting UI/API behavior.
+
+### YAML File (`internal-tool-recreate.yaml`)
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: internal-admin-tool
+  namespace: recreate-scenarios
+spec:
+  replicas: 2
+  strategy:
+    type: Recreate   # Stops all v1 pods before starting v2 pods
+  selector:
+    matchLabels:
+      app: internal-admin-tool
+  template:
+    metadata:
+      labels:
+        app: internal-admin-tool
+    spec:
+      containers:
+        - name: admin-ui
+          image: nginx:1.26-alpine
+          ports:
+            - containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 2
+            periodSeconds: 3
+
+```
+
+### Step-by-Step Execution
+
+```bash
+# 1. Deploy v1
+kubectl apply -f internal-tool-recreate.yaml
+kubectl get pods -n recreate-scenarios -l app=internal-admin-tool -w
+# (Press Ctrl+C once both Pods are Running)
+
+# 2. Trigger the maintenance-window update to v2
+kubectl set image deployment/internal-admin-tool admin-ui=nginx:1.27-alpine -n recreate-scenarios
+
+# 3. Watch the exact stop-all -> start-all sequence
+kubectl get pods -n recreate-scenarios -l app=internal-admin-tool -w
+
+```
+
+**What students should notice:** Both `1.26` Pods enter `Terminating` and **disappear completely** before Kubernetes starts a single `1.27` Pod. Zero version mixing, simple and clean.
+
+---
+
+## Scenario 2: Dev / Test Namespaces (Saving Cluster Costs)
+
+### Real-World Example
+
+A **Dev or QA namespace** running on a small, cost-capped node pool where you have limited CPU/RAM. With a `RollingUpdate` (`maxSurge: 1`), Kubernetes temporarily needs **extra CPU and memory** to spin up the new Pod *before* killing the old one. In tight dev clusters, that extra Pod gets stuck in `Pending` (`Insufficient cpu/memory`). `Recreate` frees the old Pod's resources **first**, so the new Pod always fits.
+
+### YAML File (`dev-app-recreate.yaml`)
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dev-api
+  namespace: recreate-scenarios
+spec:
+  replicas: 2
+  strategy:
+    type: Recreate   # Releases old CPU/RAM before requesting new CPU/RAM
+  selector:
+    matchLabels:
+      app: dev-api
+  template:
+    metadata:
+      labels:
+        app: dev-api
+    spec:
+      containers:
+        - name: api
+          image: nginx:1.26-alpine
+          ports:
+            - containerPort: 80
+          resources:
+            requests:
+              cpu: 200m
+              memory: 128Mi
+            limits:
+              cpu: 300m
+              memory: 256Mi
+
+```
+
+### Step-by-Step Execution
+
+```bash
+# 1. Deploy the dev API
+kubectl apply -f dev-app-recreate.yaml
+
+# 2. Check resource requests allocated
+kubectl describe deploy dev-api -n recreate-scenarios | grep -A 6 "Requests"
+
+# 3. Update to v2 without needing extra surge capacity
+kubectl set image deployment/dev-api api=nginx:1.27-alpine -n recreate-scenarios
+kubectl rollout status deployment/dev-api -n recreate-scenarios
+
+```
+
+**What students should notice:** Peak cluster usage during the rollout stays at `2 × 200m = 400m` CPU instead of spiking to `600m` CPU (`3 × 200m`).
+
+---
+
+## Scenario 3: Single-Replica Stateful App with `ReadWriteOnce` (`RWO`) Storage
+
+### Real-World Example
+
+A **single-replica Jenkins server, SonarQube, Prometheus, or SQLite/PostgreSQL** backed by a `ReadWriteOnce` (`RWO`) block volume (like AWS EBS, Azure Disk, or local-path).
+
+**Why `RollingUpdate` breaks here:**
+
+* An `RWO` disk can usually only be mounted on **one Node** at a time.
+* If `RollingUpdate` tries to start `v2` on `node-02` while `v1` is still holding the disk lock on `node-01`, `v2` gets stuck forever in **`ContainerCreating`** with a **`Multi-Attach error for volume`**.
+* **`Recreate` solves this completely:** It terminates `v1` first (releasing the volume lock cleanly), and *only then* starts `v2` and attaches the disk safely.
+
+### YAML File (`rwo-app-recreate.yaml`)
+
+```yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: app-rwo-pvc
+  namespace: recreate-scenarios
+spec:
+  accessModes:
+    - ReadWriteOnce   # Single-node mount only!
+  resources:
+    requests:
+      storage: 500Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: single-stateful-app
+  namespace: recreate-scenarios
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate    # Mandatory to prevent Multi-Attach deadlock on RWO volumes!
+  selector:
+    matchLabels:
+      app: single-stateful-app
+  template:
+    metadata:
+      labels:
+        app: single-stateful-app
+    spec:
+      volumes:
+        - name: app-data
+          persistentVolumeClaim:
+            claimName: app-rwo-pvc
+      containers:
+        - name: web
+          image: nginx:1.26-alpine
+          ports:
+            - containerPort: 80
+          volumeMounts:
+            - name: app-data
+              mountPath: /usr/share/nginx/html
+
+```
+
+### Step-by-Step Execution
+
+```bash
+# 1. Deploy the PVC and single-replica app
+kubectl apply -f rwo-app-recreate.yaml
+kubectl get pvc,pods -n recreate-scenarios
+
+# 2. Write persistent data to the RWO volume
+kubectl exec -n recreate-scenarios deploy/single-stateful-app -- \
+  sh -c "echo 'Saved on RWO disk!' > /usr/share/nginx/html/index.html"
+
+# 3. Update the image (v1 terminates -> releases disk -> v2 starts -> reattaches disk)
+kubectl set image deployment/single-stateful-app web=nginx:1.27-alpine -n recreate-scenarios
+kubectl get pods -n recreate-scenarios -l app=single-stateful-app -w
+
+# 4. Verify the data survived the update
+kubectl exec -n recreate-scenarios deploy/single-stateful-app -- \
+  cat /usr/share/nginx/html/index.html
+
+```
+
+**Expected Output:** `Saved on RWO disk!` — zero deadlock, zero data loss.
+
+---
+
+## Quick Decision Check: Rolling Update vs. Recreate
+
+| Question | Answer | Best Strategy | Key YAML Setting |
+| --- | --- | --- | --- |
+| Can users tolerate brief downtime, and `v1`/`v2` **cannot** coexist? | **Yes** | **`Recreate`** | `strategy.type: Recreate` |
+| Do users need **zero downtime**, and releases are backward-compatible? | **Yes** | **`RollingUpdate`** | `maxUnavailable: 0`, `maxSurge: 1`, + `readinessProbe` |
+
+### Zero-Downtime `RollingUpdate` Reference YAML (`zero-downtime-rolling.yaml`)
+
+Use this to show students the exact contrast right after running the `Recreate` labs:
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prod-web-rolling
+  namespace: recreate-scenarios
+spec:
+  replicas: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0   # Never drop below 3 healthy pods!
+      maxSurge: 1         # Spin up 1 extra v2 pod before killing any v1 pod
+  selector:
+    matchLabels:
+      app: prod-web-rolling
+  template:
+    metadata:
+      labels:
+        app: prod-web-rolling
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.26-alpine
+          ports:
+            - containerPort: 80
+          readinessProbe: # Mandatory: K8s waits until v2 is healthy before routing traffic
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 3
+            periodSeconds: 3
+
+```
+
+### Run & Compare Side-by-Side
+
+```bash
+kubectl apply -f zero-downtime-rolling.yaml
+kubectl set image deployment/prod-web-rolling nginx=nginx:1.27-alpine -n recreate-scenarios
+kubectl get pods -n recreate-scenarios -l app=prod-web-rolling -w
+
+```
+
+**What students should notice:** You **always** have at least 3 healthy Pods running during the update—1 new `v2` Pod boots and passes its `readinessProbe` *before* Kubernetes terminates an old `v1` Pod.
+
+---
+
+## Cleanup
+
+```bash
+kubectl delete ns recreate-scenarios
+
+```
+
