@@ -29,10 +29,9 @@
 - **Secret:** Stores confidential data (like passwords, keys, and tokens) encoded in Base64.
 - **Ingress:** An API object that manages external access to the services in a cluster, typically HTTP/S, providing load balancing, SSL termination, and name-based virtual hosting.
 
+## 📑  Table of Contents
 
-  ## 📑  Table of Contents
-
-  - [Session 1 — Introduction to Kubernetes 
+ - [Session 1 — Introduction to Kubernetes 
   Services](#-session-1--introduction-to-kubernetes-services)
     - [1. What is a Kubernetes Service?](#1-what-is-a-kubernetes-service-)
     - [2. Why Do We Need Services?](#2-why-do-we-need-services-)
@@ -413,7 +412,6 @@
 
   </details>
 
-  ---
 
 
 ### 5. 25 Killercoda / Minikube Hands-On Tasks
