@@ -28,11 +28,8 @@ A **StatefulSet** manages stateful applications that require **stable, unique ne
 * **Distributed Caches & Key-Value Stores:** Redis Cluster, etcd, Consul.
 * **Message Brokers & Streaming:** Apache Kafka, RabbitMQ, ZooKeeper.
 
-(./images/statefulsethw.jpg)
-
-
 <p align="center">
-  <img src="./images/statefulsethw.jpg" alt="Diagram" width="500">
+  <img src="./images/statefulsethw.jpg" alt="Diagram" width="1000">
 </p>
 
 ### Industry Standards & Best Practices
