@@ -179,8 +179,16 @@ spec:
 ### What is a Service?
 A **Service** provides a **stable virtual IP address, DNS name, and load balancer** in front of a dynamic group of Pods.
 
+<p align="center">
+  <img src="./images/services.jpg" alt="Diagram" width="1000">
+</p>
+
 * **Solves Ephemeral Pod IPs:** Pods die and get new IPs constantly; a Service gives clients one permanent endpoint (`web-svc.default.svc.cluster.local`).
 * **Label-Based Routing:** Services continuously watch Pods matching their `selector` labels and forward traffic only to healthy, ready Pods.
+
+<p align="center">
+  <img src="./images/serviceshw.jpg" alt="Diagram" width="1000">
+</p>
 
 ### When & Where to Use Each Service Type
 * **`ClusterIP` (Default):** Internal cluster-only communication (e.g., Frontend talking to Backend API or Redis).
@@ -209,6 +217,34 @@ spec:
       port: 80         # Port exposed by the Service
       targetPort: 8080 # Port the container listens on
 ```
+
+clusterip
+
+<p align="center">
+  <img src="./images/clusterip.png" alt="Diagram" width="1000">
+</p>
+
+<p align="center">
+  <img src="./images/clusterip1.png" alt="Diagram" width="1000">
+</p>
+
+clusterip service
+
+<p align="center">
+  <img src="./images/clusterip2.jpeg" alt="Diagram" width="1000">
+</p>
+
+Nodeport
+
+<p align="center">
+  <img src="./images/nodeport.png" alt="Diagram" width="1000">
+</p>
+
+
+Loadbalancer service
+<p align="center">
+  <img src="./images/loadbalancer.png" alt="Diagram" width="1000">
+</p>
 
 ### Run, Inspect & Monitor Commands
 
