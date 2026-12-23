@@ -98,6 +98,10 @@ spec:
 
 ## 2. Kubernetes ConfigMaps
 
+<p align="center">
+  <img src="./images/configmap.jpg" alt="Diagram" width="1000">
+</p>
+
 ### What is a ConfigMap?
 A **ConfigMap** is an API object used to store **non-confidential configuration data in key-value pairs**, separating environment-specific settings from your container image.
 
@@ -154,6 +158,10 @@ spec:
 ```
 
 ### Run, Inspect & Monitor Commands
+
+<p align="center">
+  <img src="./images/configmaphw.jpg" alt="Diagram" width="1000">
+</p>
 
 | Task | Command | What to Look For |
 | :--- | :--- | :--- |
