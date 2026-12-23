@@ -1,315 +1,453 @@
- 1. What is a Kubernetes Service? 🤔
+Absolutely. We will restart **Kubernetes Services – Session 1, Part A** from the beginning.
 
-  A Service is a stable address (a permanent phone number) that gives access to a group of Pods running your application.
+From now onwards, every lesson will be:
 
-  Even though Pods come and go (they crash, get replaced, scale up/down), the Service stays the same. So users, other apps, and tools can always reach your app using the
-  same address.
+- 100% GitHub-compatible Markdown.
+- Mermaid diagrams wherever architecture or traffic flows need explanation.
+- Copy-paste ready for `README.md`.
+- Beginner-friendly explanations for your 35+ students.
+- Practical examples, commands and expected outputs.
+- YAML explained line by line.
+- CKA and interview-oriented concepts.
+- A recap at the end of every part.
 
-  🏨  Real-World Analogy — The Hotel
+**No dependency on ChatGPT-generated pictures.** GitHub will render our Mermaid diagrams directly.
 
-  ┌────────────────────┬───────────────────────────────────────────────────────────────────────┐
-  │ Kubernetes Concept │                             Hotel Analogy                             │
-  ├────────────────────┼───────────────────────────────────────────────────────────────────────┤
-  │ Pod                │ A specific hotel room (changes every time a guest leaves)             │
-  ├────────────────────┼───────────────────────────────────────────────────────────────────────┤
-  │ Service            │ The hotel's main phone number (always the same)                       │
-  ├────────────────────┼───────────────────────────────────────────────────────────────────────┤
-  │ Selector           │ "All rooms on floor 5" — used to find which rooms to forward calls to │
-  ├────────────────────┼───────────────────────────────────────────────────────────────────────┤
-  │ kube-proxy         │ The hotel reception desk that routes the call                         │
-  └────────────────────┴───────────────────────────────────────────────────────────────────────┘
+# **Kubernetes Services – Complete Training**
 
-  A guest calls the hotel's main number ➜ Reception routes the call to any available room on floor 5 ➜ The guest doesn't need to know which specific room number they got.
+**Audience:** Kubernetes beginners and DevOps engineers\
+**Batch size:** 35+ students\
+**Objective:** Understand Kubernetes Services from fundamentals to production troubleshooting.
 
-  ---
+## **Course roadmap**
 
-  2. Why Do We Need Services? ❓
+| Session | Topic                                                       | Parts      |
+| ------- | ----------------------------------------------------------- | ---------- |
+| 1       | Service fundamentals and architecture                       | A, B, C, D |
+| 2       | ClusterIP Service                                           | A, B, C, D |
+| 3       | NodePort Service                                            | A, B, C, D |
+| 4       | LoadBalancer Service                                        | A, B, C, D |
+| 5       | Headless and ExternalName Services                          | A, B, C, D |
+| 6       | Kubernetes Service networking internals                     | A, B, C, D |
+| 7       | Production troubleshooting – 5 scenarios                    | A, B, C, D |
+| 8       | Monitoring and prevention                                   | A, B, C, D |
+| 9       | DevOps daily commands, YAML cheat sheet and CKA preparation | A, B, C, D |
 
-  The Problem — Pods Are Ephemeral (Temporary)
+# **SESSION 1 – Kubernetes Service Fundamentals**
 
-  Every Pod in Kubernetes gets its own IP address, but Pods are not permanent:
+# **PART A – Understanding Kubernetes Services from Scratch**
 
-  - ❌  They can crash and be replaced
-  - ❌  They can be scaled up (new Pods appear)
-  - ❌  They can be scaled down (Pods disappear)
-  - ❌  They can be migrated to another Node
+## **1. What is a Kubernetes Service?**
 
-  👉  This means the IP of a Pod today might be a different Pod tomorrow.
+Before understanding Services, let's understand one important characteristic of Kubernetes.
 
-  🧪  Imagine This Without a Service
+**Pods are temporary (ephemeral) resources.**
 
-  Morning:    Your app is at Pod IP → 10.244.1.5
-  Pod crashes.
-  Afternoon:  A new Pod starts   → 10.244.3.9   ← different IP!
-  Your users still try 10.244.1.5 → ❌  Connection refused
+This means:
 
-  ✅  With a Service
+- Pods can crash.
+- Pods can be deleted.
+- Pods can be recreated.
+- Pods can be replaced during application updates.
+- New Pods can receive different IP addresses.
 
-  Users always call → my-app-service.default.svc.cluster.local:80
-  Service forwards to whichever healthy Pod exists RIGHT NOW
+Let's take a real-time production example.
 
-  The Service detects new Pods automatically and starts routing to them. Old dead Pods are removed from the list.
+Imagine you are working for an e-commerce company.
 
-  ---
+Your company has developed a payment application.
 
-  3. What Does a Service Actually Do? ⚙️ 
+You deploy the payment application inside Kubernetes and configure three replicas.
 
-  A Service performs 3 main jobs:
+```plaintext
+Application Name: Payment Application
 
-  1. 🛰️  Service Discovery — Keeps a list of healthy Pods (called Endpoints) always up to date.
-  2. 🔀  Load Balancing — Splits traffic across all healthy Pods (round-robin by default).
-  3. 🧹  Stable IP & DNS — Provides a permanent virtual IP + DNS name that never changes.
+Number of replicas: 3
 
-  ---
+Pod 1: payment-app-1
+Pod 2: payment-app-2
+Pod 3: payment-app-3
+```
 
-  4. How Does a Service Find Pods? (Labels + Selectors) 🧲
+Your Kubernetes cluster now has three running Pods.
 
-  A Service uses labels (on Pods) and selectors (on the Service) — the same idea as filtering by tag.
+## **2. Understanding the problem without a Service**
 
-  Pod manifest — pod.yaml
+Let's assume Kubernetes assigns these IP addresses:
 
-  apiVersion: v1
-  kind: Pod
-  metadata:
-    name: my-app-pod
-    labels:
-      app: my-app        # ← the label on the Pod
-  spec:
-    containers:
-    - name: my-app
-      image: nginx
+| Pod Name      | Pod IP     | Status  |
+| ------------- | ---------- | ------- |
+| payment-app-1 | 10.244.1.5 | Running |
+| payment-app-2 | 10.244.2.7 | Running |
+| payment-app-3 | 10.244.3.9 | Running |
+
+Now another application called `frontend-app` wants to communicate with the payment application.
+
+How can it communicate?
+
+One approach is to connect directly to a Pod IP.
+
+```bash
+curl http://10.244.1.5:8080
+```
+
+The request reaches the payment application.
+
+Everything looks fine.
+
+But now let's introduce a production problem.
+
+### **Scenario 1: One Pod crashes**
+
+Suppose `payment-app-1` crashes because of an application error.
+
+Kubernetes detects that the Pod is no longer healthy.
+
+If the Pod belongs to a Deployment, its ReplicaSet controller works to maintain the desired replica count.
+
+A replacement Pod is created.
+
+Let's assume the new Pod receives this IP:
+
+```plaintext
+Old Pod:
+payment-app-1
+10.244.1.5
+
+New Pod:
+payment-app-4
+10.244.3.15
+```
+
+The old IP is no longer the correct address for the replacement Pod.
+
+But your frontend application is still trying:
+
+```bash
+curl http://10.244.1.5:8080
+```
+
+The application communication fails.
+
+### **Understand the problem visually**
+
+\#chatgpt-mermaid-\_r_fa\_{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;fill:rgb(237, 237, 237);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#chatgpt-mermaid-\_r_fa\_ .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_fa\_ .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_fa\_ .error-icon{fill:rgb(48, 48, 48);}#chatgpt-mermaid-\_r_fa\_ .error-text{fill:rgb(237, 237, 237);stroke:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_fa\_ .edge-thickness-normal{stroke-width:1px;}#chatgpt-mermaid-\_r_fa\_ .edge-thickness-thick{stroke-width:3.5px;}#chatgpt-mermaid-\_r_fa\_ .edge-pattern-solid{stroke-dasharray:0;}#chatgpt-mermaid-\_r_fa\_ .edge-thickness-invisible{stroke-width:0;fill:none;}#chatgpt-mermaid-\_r_fa\_ .edge-pattern-dashed{stroke-dasharray:3;}#chatgpt-mermaid-\_r_fa\_ .edge-pattern-dotted{stroke-dasharray:2;}#chatgpt-mermaid-\_r_fa\_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_fa\_ .marker.cross{stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_fa\_ svg{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;}#chatgpt-mermaid-\_r_fa\_ p{margin:0;}#chatgpt-mermaid-\_r_fa\_ .label{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_fa\_ .cluster-label text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_fa\_ .cluster-label span{color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_fa\_ .cluster-label span p{background-color:transparent;}#chatgpt-mermaid-\_r_fa\_ .label text,#chatgpt-mermaid-\_r_fa\_ span{fill:rgb(237, 237, 237);color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_fa\_ .node rect,#chatgpt-mermaid-\_r_fa\_ .node circle,#chatgpt-mermaid-\_r_fa\_ .node ellipse,#chatgpt-mermaid-\_r_fa\_ .node polygon,#chatgpt-mermaid-\_r_fa\_ .node path{fill:rgb(9, 23, 44);stroke:rgb(31, 78, 148);stroke-width:1px;}#chatgpt-mermaid-\_r_fa\_ .rough-node .label text,#chatgpt-mermaid-\_r_fa\_ .node .label text,#chatgpt-mermaid-\_r_fa\_ .image-shape .label,#chatgpt-mermaid-\_r_fa\_ .icon-shape .label{text-anchor:middle;}#chatgpt-mermaid-\_r_fa\_ .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#chatgpt-mermaid-\_r_fa\_ .rough-node .label,#chatgpt-mermaid-\_r_fa\_ .node .label,#chatgpt-mermaid-\_r_fa\_ .image-shape .label,#chatgpt-mermaid-\_r_fa\_ .icon-shape .label{text-align:center;}#chatgpt-mermaid-\_r_fa\_ .node.clickable{cursor:pointer;}#chatgpt-mermaid-\_r_fa\_ .root .anchor path{fill:rgb(175, 175, 175)!important;stroke-width:0;stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_fa\_ .arrowheadPath{fill:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_fa\_ .edgePath .path{stroke:rgb(175, 175, 175);stroke-width:1px;}#chatgpt-mermaid-\_r_fa\_ .flowchart-link{stroke:rgb(175, 175, 175);fill:none;}#chatgpt-mermaid-\_r_fa\_ .edgeLabel{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-\_r_fa\_ .edgeLabel p{background-color:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_fa\_ .edgeLabel rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_fa\_ .labelBkg{background-color:rgba(0, 0, 0, 0.5);}#chatgpt-mermaid-\_r_fa\_ .cluster rect{fill:rgb(48, 48, 48);stroke:rgba(255, 255, 255, 0.15);stroke-width:1px;}#chatgpt-mermaid-\_r_fa\_ .cluster text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_fa\_ .cluster span{color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_fa\_ div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:12px;background:rgb(48, 48, 48);border:1px solid rgba(255, 255, 255, 0.15);border-radius:2px;pointer-events:none;z-index:100;}#chatgpt-mermaid-\_r_fa\_ .flowchartTitleText{text-anchor:middle;font-size:18px;fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_fa\_ rect.text{fill:none;stroke-width:0;}#chatgpt-mermaid-\_r_fa\_ .icon-shape,#chatgpt-mermaid-\_r_fa\_ .image-shape{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-\_r_fa\_ .icon-shape p,#chatgpt-mermaid-\_r_fa\_ .image-shape p{background-color:rgb(0, 0, 0);padding:2px;}#chatgpt-mermaid-\_r_fa\_ .icon-shape .label rect,#chatgpt-mermaid-\_r_fa\_ .image-shape .label rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_fa\_ .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#chatgpt-mermaid-\_r_fa\_ .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#chatgpt-mermaid-\_r_fa\_ .node .neo-node{stroke:rgb(31, 78, 148);}#chatgpt-mermaid-\_r_fa\_ [data-look="neo"].node rect,#chatgpt-mermaid-\_r_fa\_ [data-look="neo"].cluster rect,#chatgpt-mermaid-\_r_fa\_ [data-look="neo"].node polygon{stroke:url(#chatgpt-mermaid-\_r_fa\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_fa\_ [data-look="neo"].swimlane.cluster rect{filter:none;}#chatgpt-mermaid-\_r_fa\_ [data-look="neo"].node path{stroke:url(#chatgpt-mermaid-\_r_fa\_-gradient);stroke-width:1px;}#chatgpt-mermaid-\_r_fa\_ [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_fa\_ [data-look="neo"].node .neo-line path{stroke:rgb(31, 78, 148);filter:none;}#chatgpt-mermaid-\_r_fa\_ [data-look="neo"].node circle{stroke:url(#chatgpt-mermaid-\_r_fa\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_fa\_ [data-look="neo"].node circle .state-start{fill:#000000;}#chatgpt-mermaid-\_r_fa\_ [data-look="neo"].icon-shape .icon{fill:url(#chatgpt-mermaid-\_r_fa\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_fa\_ [data-look="neo"].icon-shape .icon-neo path{stroke:url(#chatgpt-mermaid-\_r_fa\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_fa\_ .node text{font-size:14px;font-weight:600;letter-spacing:normal;fill:rgb(153, 206, 255);}#chatgpt-mermaid-\_r_fa\_ .edgeLabels text{font-size:13px;font-weight:600;letter-spacing:-0.08px;fill:rgb(153, 206, 255);}#chatgpt-mermaid-\_r_fa\_ .node tspan[font-weight="normal"],#chatgpt-mermaid-\_r_fa\_ .edgeLabels tspan[font-weight="normal"]{font-weight:600;}#chatgpt-mermaid-\_r_fa\_ .edgeLabel .label rect{opacity:1;rx:13px;ry:13px;fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-width:1px;}#chatgpt-mermaid-\_r_fa\_ .node rect,#chatgpt-mermaid-\_r_fa\_ .node circle,#chatgpt-mermaid-\_r_fa\_ .node ellipse,#chatgpt-mermaid-\_r_fa\_ .node polygon,#chatgpt-mermaid-\_r_fa\_ .node path{fill:rgb(0, 40, 77);stroke:rgba(255, 255, 255, 0.1);stroke-width:1px;}#chatgpt-mermaid-\_r_fa\_ .node rect{rx:16px;ry:16px;}#chatgpt-mermaid-\_r_fa\_ .mermaid-decision .label-container{fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-dasharray:2,2;}#chatgpt-mermaid-\_r_fa\_ .edgePaths .flowchart-link{stroke:rgb(175, 175, 175);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;}#chatgpt-mermaid-\_r_fa\_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_fa\_ :root{--mermaid-font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";}Frontend ApplicationDirect Pod IPPayment Pod 1Pod crashesReplacement Pod createdNew Pod IP assignedStill using old IPConnection failure
+
+**Question for students:**
+
+If Kubernetes keeps replacing Pods and assigning new IP addresses, how can applications communicate without manually updating IP addresses every time?
+
+This is exactly why we need Kubernetes Services.
+
+## **3. How does Kubernetes Service solve this problem?**
+
+A Kubernetes Service provides a stable network endpoint to access a group of Pods.
+
+Instead of connecting directly to a Pod IP, applications communicate with the Service.
+
+For example:
+
+```plaintext
+payment-service
+```
+
+Or using its fully qualified DNS name:
+
+```plaintext
+payment-service.default.svc.cluster.local
+```
+
+The Service provides a stable way to reach eligible backend Pods.
+
+### **Architecture before and after introducing a Service**
+
+**Without Service**
+
+\#chatgpt-mermaid-\_r_fp\_{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;fill:rgb(237, 237, 237);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#chatgpt-mermaid-\_r_fp\_ .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_fp\_ .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_fp\_ .error-icon{fill:rgb(48, 48, 48);}#chatgpt-mermaid-\_r_fp\_ .error-text{fill:rgb(237, 237, 237);stroke:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_fp\_ .edge-thickness-normal{stroke-width:1px;}#chatgpt-mermaid-\_r_fp\_ .edge-thickness-thick{stroke-width:3.5px;}#chatgpt-mermaid-\_r_fp\_ .edge-pattern-solid{stroke-dasharray:0;}#chatgpt-mermaid-\_r_fp\_ .edge-thickness-invisible{stroke-width:0;fill:none;}#chatgpt-mermaid-\_r_fp\_ .edge-pattern-dashed{stroke-dasharray:3;}#chatgpt-mermaid-\_r_fp\_ .edge-pattern-dotted{stroke-dasharray:2;}#chatgpt-mermaid-\_r_fp\_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_fp\_ .marker.cross{stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_fp\_ svg{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;}#chatgpt-mermaid-\_r_fp\_ p{margin:0;}#chatgpt-mermaid-\_r_fp\_ .label{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_fp\_ .cluster-label text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_fp\_ .cluster-label span{color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_fp\_ .cluster-label span p{background-color:transparent;}#chatgpt-mermaid-\_r_fp\_ .label text,#chatgpt-mermaid-\_r_fp\_ span{fill:rgb(237, 237, 237);color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_fp\_ .node rect,#chatgpt-mermaid-\_r_fp\_ .node circle,#chatgpt-mermaid-\_r_fp\_ .node ellipse,#chatgpt-mermaid-\_r_fp\_ .node polygon,#chatgpt-mermaid-\_r_fp\_ .node path{fill:rgb(9, 23, 44);stroke:rgb(31, 78, 148);stroke-width:1px;}#chatgpt-mermaid-\_r_fp\_ .rough-node .label text,#chatgpt-mermaid-\_r_fp\_ .node .label text,#chatgpt-mermaid-\_r_fp\_ .image-shape .label,#chatgpt-mermaid-\_r_fp\_ .icon-shape .label{text-anchor:middle;}#chatgpt-mermaid-\_r_fp\_ .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#chatgpt-mermaid-\_r_fp\_ .rough-node .label,#chatgpt-mermaid-\_r_fp\_ .node .label,#chatgpt-mermaid-\_r_fp\_ .image-shape .label,#chatgpt-mermaid-\_r_fp\_ .icon-shape .label{text-align:center;}#chatgpt-mermaid-\_r_fp\_ .node.clickable{cursor:pointer;}#chatgpt-mermaid-\_r_fp\_ .root .anchor path{fill:rgb(175, 175, 175)!important;stroke-width:0;stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_fp\_ .arrowheadPath{fill:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_fp\_ .edgePath .path{stroke:rgb(175, 175, 175);stroke-width:1px;}#chatgpt-mermaid-\_r_fp\_ .flowchart-link{stroke:rgb(175, 175, 175);fill:none;}#chatgpt-mermaid-\_r_fp\_ .edgeLabel{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-\_r_fp\_ .edgeLabel p{background-color:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_fp\_ .edgeLabel rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_fp\_ .labelBkg{background-color:rgba(0, 0, 0, 0.5);}#chatgpt-mermaid-\_r_fp\_ .cluster rect{fill:rgb(48, 48, 48);stroke:rgba(255, 255, 255, 0.15);stroke-width:1px;}#chatgpt-mermaid-\_r_fp\_ .cluster text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_fp\_ .cluster span{color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_fp\_ div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:12px;background:rgb(48, 48, 48);border:1px solid rgba(255, 255, 255, 0.15);border-radius:2px;pointer-events:none;z-index:100;}#chatgpt-mermaid-\_r_fp\_ .flowchartTitleText{text-anchor:middle;font-size:18px;fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_fp\_ rect.text{fill:none;stroke-width:0;}#chatgpt-mermaid-\_r_fp\_ .icon-shape,#chatgpt-mermaid-\_r_fp\_ .image-shape{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-\_r_fp\_ .icon-shape p,#chatgpt-mermaid-\_r_fp\_ .image-shape p{background-color:rgb(0, 0, 0);padding:2px;}#chatgpt-mermaid-\_r_fp\_ .icon-shape .label rect,#chatgpt-mermaid-\_r_fp\_ .image-shape .label rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_fp\_ .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#chatgpt-mermaid-\_r_fp\_ .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#chatgpt-mermaid-\_r_fp\_ .node .neo-node{stroke:rgb(31, 78, 148);}#chatgpt-mermaid-\_r_fp\_ [data-look="neo"].node rect,#chatgpt-mermaid-\_r_fp\_ [data-look="neo"].cluster rect,#chatgpt-mermaid-\_r_fp\_ [data-look="neo"].node polygon{stroke:url(#chatgpt-mermaid-\_r_fp\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_fp\_ [data-look="neo"].swimlane.cluster rect{filter:none;}#chatgpt-mermaid-\_r_fp\_ [data-look="neo"].node path{stroke:url(#chatgpt-mermaid-\_r_fp\_-gradient);stroke-width:1px;}#chatgpt-mermaid-\_r_fp\_ [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_fp\_ [data-look="neo"].node .neo-line path{stroke:rgb(31, 78, 148);filter:none;}#chatgpt-mermaid-\_r_fp\_ [data-look="neo"].node circle{stroke:url(#chatgpt-mermaid-\_r_fp\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_fp\_ [data-look="neo"].node circle .state-start{fill:#000000;}#chatgpt-mermaid-\_r_fp\_ [data-look="neo"].icon-shape .icon{fill:url(#chatgpt-mermaid-\_r_fp\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_fp\_ [data-look="neo"].icon-shape .icon-neo path{stroke:url(#chatgpt-mermaid-\_r_fp\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_fp\_ .node text{font-size:14px;font-weight:600;letter-spacing:normal;fill:rgb(153, 206, 255);}#chatgpt-mermaid-\_r_fp\_ .edgeLabels text{font-size:13px;font-weight:600;letter-spacing:-0.08px;fill:rgb(153, 206, 255);}#chatgpt-mermaid-\_r_fp\_ .node tspan[font-weight="normal"],#chatgpt-mermaid-\_r_fp\_ .edgeLabels tspan[font-weight="normal"]{font-weight:600;}#chatgpt-mermaid-\_r_fp\_ .edgeLabel .label rect{opacity:1;rx:13px;ry:13px;fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-width:1px;}#chatgpt-mermaid-\_r_fp\_ .node rect,#chatgpt-mermaid-\_r_fp\_ .node circle,#chatgpt-mermaid-\_r_fp\_ .node ellipse,#chatgpt-mermaid-\_r_fp\_ .node polygon,#chatgpt-mermaid-\_r_fp\_ .node path{fill:rgb(0, 40, 77);stroke:rgba(255, 255, 255, 0.1);stroke-width:1px;}#chatgpt-mermaid-\_r_fp\_ .node rect{rx:16px;ry:16px;}#chatgpt-mermaid-\_r_fp\_ .mermaid-decision .label-container{fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-dasharray:2,2;}#chatgpt-mermaid-\_r_fp\_ .edgePaths .flowchart-link{stroke:rgb(175, 175, 175);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;}#chatgpt-mermaid-\_r_fp\_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_fp\_ :root{--mermaid-font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";}Frontend PodPayment Pod IPPayment Pod 1Pod crashesIP changesFrontend communicationbreaks
+
+**With Service**
+
+\#chatgpt-mermaid-\_r_fq\_{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;fill:rgb(237, 237, 237);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#chatgpt-mermaid-\_r_fq\_ .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_fq\_ .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_fq\_ .error-icon{fill:rgb(48, 48, 48);}#chatgpt-mermaid-\_r_fq\_ .error-text{fill:rgb(237, 237, 237);stroke:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_fq\_ .edge-thickness-normal{stroke-width:1px;}#chatgpt-mermaid-\_r_fq\_ .edge-thickness-thick{stroke-width:3.5px;}#chatgpt-mermaid-\_r_fq\_ .edge-pattern-solid{stroke-dasharray:0;}#chatgpt-mermaid-\_r_fq\_ .edge-thickness-invisible{stroke-width:0;fill:none;}#chatgpt-mermaid-\_r_fq\_ .edge-pattern-dashed{stroke-dasharray:3;}#chatgpt-mermaid-\_r_fq\_ .edge-pattern-dotted{stroke-dasharray:2;}#chatgpt-mermaid-\_r_fq\_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_fq\_ .marker.cross{stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_fq\_ svg{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;}#chatgpt-mermaid-\_r_fq\_ p{margin:0;}#chatgpt-mermaid-\_r_fq\_ .label{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_fq\_ .cluster-label text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_fq\_ .cluster-label span{color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_fq\_ .cluster-label span p{background-color:transparent;}#chatgpt-mermaid-\_r_fq\_ .label text,#chatgpt-mermaid-\_r_fq\_ span{fill:rgb(237, 237, 237);color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_fq\_ .node rect,#chatgpt-mermaid-\_r_fq\_ .node circle,#chatgpt-mermaid-\_r_fq\_ .node ellipse,#chatgpt-mermaid-\_r_fq\_ .node polygon,#chatgpt-mermaid-\_r_fq\_ .node path{fill:rgb(9, 23, 44);stroke:rgb(31, 78, 148);stroke-width:1px;}#chatgpt-mermaid-\_r_fq\_ .rough-node .label text,#chatgpt-mermaid-\_r_fq\_ .node .label text,#chatgpt-mermaid-\_r_fq\_ .image-shape .label,#chatgpt-mermaid-\_r_fq\_ .icon-shape .label{text-anchor:middle;}#chatgpt-mermaid-\_r_fq\_ .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#chatgpt-mermaid-\_r_fq\_ .rough-node .label,#chatgpt-mermaid-\_r_fq\_ .node .label,#chatgpt-mermaid-\_r_fq\_ .image-shape .label,#chatgpt-mermaid-\_r_fq\_ .icon-shape .label{text-align:center;}#chatgpt-mermaid-\_r_fq\_ .node.clickable{cursor:pointer;}#chatgpt-mermaid-\_r_fq\_ .root .anchor path{fill:rgb(175, 175, 175)!important;stroke-width:0;stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_fq\_ .arrowheadPath{fill:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_fq\_ .edgePath .path{stroke:rgb(175, 175, 175);stroke-width:1px;}#chatgpt-mermaid-\_r_fq\_ .flowchart-link{stroke:rgb(175, 175, 175);fill:none;}#chatgpt-mermaid-\_r_fq\_ .edgeLabel{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-\_r_fq\_ .edgeLabel p{background-color:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_fq\_ .edgeLabel rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_fq\_ .labelBkg{background-color:rgba(0, 0, 0, 0.5);}#chatgpt-mermaid-\_r_fq\_ .cluster rect{fill:rgb(48, 48, 48);stroke:rgba(255, 255, 255, 0.15);stroke-width:1px;}#chatgpt-mermaid-\_r_fq\_ .cluster text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_fq\_ .cluster span{color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_fq\_ div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:12px;background:rgb(48, 48, 48);border:1px solid rgba(255, 255, 255, 0.15);border-radius:2px;pointer-events:none;z-index:100;}#chatgpt-mermaid-\_r_fq\_ .flowchartTitleText{text-anchor:middle;font-size:18px;fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_fq\_ rect.text{fill:none;stroke-width:0;}#chatgpt-mermaid-\_r_fq\_ .icon-shape,#chatgpt-mermaid-\_r_fq\_ .image-shape{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-\_r_fq\_ .icon-shape p,#chatgpt-mermaid-\_r_fq\_ .image-shape p{background-color:rgb(0, 0, 0);padding:2px;}#chatgpt-mermaid-\_r_fq\_ .icon-shape .label rect,#chatgpt-mermaid-\_r_fq\_ .image-shape .label rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_fq\_ .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#chatgpt-mermaid-\_r_fq\_ .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#chatgpt-mermaid-\_r_fq\_ .node .neo-node{stroke:rgb(31, 78, 148);}#chatgpt-mermaid-\_r_fq\_ [data-look="neo"].node rect,#chatgpt-mermaid-\_r_fq\_ [data-look="neo"].cluster rect,#chatgpt-mermaid-\_r_fq\_ [data-look="neo"].node polygon{stroke:url(#chatgpt-mermaid-\_r_fq\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_fq\_ [data-look="neo"].swimlane.cluster rect{filter:none;}#chatgpt-mermaid-\_r_fq\_ [data-look="neo"].node path{stroke:url(#chatgpt-mermaid-\_r_fq\_-gradient);stroke-width:1px;}#chatgpt-mermaid-\_r_fq\_ [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_fq\_ [data-look="neo"].node .neo-line path{stroke:rgb(31, 78, 148);filter:none;}#chatgpt-mermaid-\_r_fq\_ [data-look="neo"].node circle{stroke:url(#chatgpt-mermaid-\_r_fq\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_fq\_ [data-look="neo"].node circle .state-start{fill:#000000;}#chatgpt-mermaid-\_r_fq\_ [data-look="neo"].icon-shape .icon{fill:url(#chatgpt-mermaid-\_r_fq\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_fq\_ [data-look="neo"].icon-shape .icon-neo path{stroke:url(#chatgpt-mermaid-\_r_fq\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_fq\_ .node text{font-size:14px;font-weight:600;letter-spacing:normal;fill:rgb(153, 206, 255);}#chatgpt-mermaid-\_r_fq\_ .edgeLabels text{font-size:13px;font-weight:600;letter-spacing:-0.08px;fill:rgb(153, 206, 255);}#chatgpt-mermaid-\_r_fq\_ .node tspan[font-weight="normal"],#chatgpt-mermaid-\_r_fq\_ .edgeLabels tspan[font-weight="normal"]{font-weight:600;}#chatgpt-mermaid-\_r_fq\_ .edgeLabel .label rect{opacity:1;rx:13px;ry:13px;fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-width:1px;}#chatgpt-mermaid-\_r_fq\_ .node rect,#chatgpt-mermaid-\_r_fq\_ .node circle,#chatgpt-mermaid-\_r_fq\_ .node ellipse,#chatgpt-mermaid-\_r_fq\_ .node polygon,#chatgpt-mermaid-\_r_fq\_ .node path{fill:rgb(0, 40, 77);stroke:rgba(255, 255, 255, 0.1);stroke-width:1px;}#chatgpt-mermaid-\_r_fq\_ .node rect{rx:16px;ry:16px;}#chatgpt-mermaid-\_r_fq\_ .mermaid-decision .label-container{fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-dasharray:2,2;}#chatgpt-mermaid-\_r_fq\_ .edgePaths .flowchart-link{stroke:rgb(175, 175, 175);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;}#chatgpt-mermaid-\_r_fq\_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_fq\_ :root{--mermaid-font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";}Frontend PodPayment ServicePayment Pod 1Payment Pod 2Payment Pod 3Application processes request
+
+Even if one backend Pod is replaced, the Service can continue directing traffic to the eligible backend Pods.
+
+The Service's stable endpoint does not need to change just because an individual Pod changes.
+
+**Remember:**
+
+> Pod IP can change, but the Service provides a stable way to reach the application.
+
+## **4. Important Kubernetes components involved**
+
+Before going further, students must understand these six components.
+
+| Component     | What does it do?                                 | Easy way to remember      |
+| ------------- | ------------------------------------------------ | ------------------------- |
+| Pod           | Runs application containers                      | Application running place |
+| Deployment    | Manages application rollout and desired replicas | Application manager       |
+| ReplicaSet    | Maintains the required number of Pods            | Replica manager           |
+| Service       | Provides stable network access                   | Stable entry point        |
+| Selector      | Finds matching Pods using labels                 | Pod finder                |
+| EndpointSlice | Tracks backend network endpoints                 | Backend address book      |
+
+### **Understand how these components work together**
+
+\#chatgpt-mermaid-\_r_g7\_{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;fill:rgb(237, 237, 237);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#chatgpt-mermaid-\_r_g7\_ .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_g7\_ .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_g7\_ .error-icon{fill:rgb(48, 48, 48);}#chatgpt-mermaid-\_r_g7\_ .error-text{fill:rgb(237, 237, 237);stroke:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_g7\_ .edge-thickness-normal{stroke-width:1px;}#chatgpt-mermaid-\_r_g7\_ .edge-thickness-thick{stroke-width:3.5px;}#chatgpt-mermaid-\_r_g7\_ .edge-pattern-solid{stroke-dasharray:0;}#chatgpt-mermaid-\_r_g7\_ .edge-thickness-invisible{stroke-width:0;fill:none;}#chatgpt-mermaid-\_r_g7\_ .edge-pattern-dashed{stroke-dasharray:3;}#chatgpt-mermaid-\_r_g7\_ .edge-pattern-dotted{stroke-dasharray:2;}#chatgpt-mermaid-\_r_g7\_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_g7\_ .marker.cross{stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_g7\_ svg{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;}#chatgpt-mermaid-\_r_g7\_ p{margin:0;}#chatgpt-mermaid-\_r_g7\_ .label{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_g7\_ .cluster-label text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_g7\_ .cluster-label span{color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_g7\_ .cluster-label span p{background-color:transparent;}#chatgpt-mermaid-\_r_g7\_ .label text,#chatgpt-mermaid-\_r_g7\_ span{fill:rgb(237, 237, 237);color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_g7\_ .node rect,#chatgpt-mermaid-\_r_g7\_ .node circle,#chatgpt-mermaid-\_r_g7\_ .node ellipse,#chatgpt-mermaid-\_r_g7\_ .node polygon,#chatgpt-mermaid-\_r_g7\_ .node path{fill:rgb(9, 23, 44);stroke:rgb(31, 78, 148);stroke-width:1px;}#chatgpt-mermaid-\_r_g7\_ .rough-node .label text,#chatgpt-mermaid-\_r_g7\_ .node .label text,#chatgpt-mermaid-\_r_g7\_ .image-shape .label,#chatgpt-mermaid-\_r_g7\_ .icon-shape .label{text-anchor:middle;}#chatgpt-mermaid-\_r_g7\_ .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#chatgpt-mermaid-\_r_g7\_ .rough-node .label,#chatgpt-mermaid-\_r_g7\_ .node .label,#chatgpt-mermaid-\_r_g7\_ .image-shape .label,#chatgpt-mermaid-\_r_g7\_ .icon-shape .label{text-align:center;}#chatgpt-mermaid-\_r_g7\_ .node.clickable{cursor:pointer;}#chatgpt-mermaid-\_r_g7\_ .root .anchor path{fill:rgb(175, 175, 175)!important;stroke-width:0;stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_g7\_ .arrowheadPath{fill:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_g7\_ .edgePath .path{stroke:rgb(175, 175, 175);stroke-width:1px;}#chatgpt-mermaid-\_r_g7\_ .flowchart-link{stroke:rgb(175, 175, 175);fill:none;}#chatgpt-mermaid-\_r_g7\_ .edgeLabel{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-\_r_g7\_ .edgeLabel p{background-color:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_g7\_ .edgeLabel rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_g7\_ .labelBkg{background-color:rgba(0, 0, 0, 0.5);}#chatgpt-mermaid-\_r_g7\_ .cluster rect{fill:rgb(48, 48, 48);stroke:rgba(255, 255, 255, 0.15);stroke-width:1px;}#chatgpt-mermaid-\_r_g7\_ .cluster text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_g7\_ .cluster span{color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_g7\_ div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:12px;background:rgb(48, 48, 48);border:1px solid rgba(255, 255, 255, 0.15);border-radius:2px;pointer-events:none;z-index:100;}#chatgpt-mermaid-\_r_g7\_ .flowchartTitleText{text-anchor:middle;font-size:18px;fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_g7\_ rect.text{fill:none;stroke-width:0;}#chatgpt-mermaid-\_r_g7\_ .icon-shape,#chatgpt-mermaid-\_r_g7\_ .image-shape{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-\_r_g7\_ .icon-shape p,#chatgpt-mermaid-\_r_g7\_ .image-shape p{background-color:rgb(0, 0, 0);padding:2px;}#chatgpt-mermaid-\_r_g7\_ .icon-shape .label rect,#chatgpt-mermaid-\_r_g7\_ .image-shape .label rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_g7\_ .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#chatgpt-mermaid-\_r_g7\_ .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#chatgpt-mermaid-\_r_g7\_ .node .neo-node{stroke:rgb(31, 78, 148);}#chatgpt-mermaid-\_r_g7\_ [data-look="neo"].node rect,#chatgpt-mermaid-\_r_g7\_ [data-look="neo"].cluster rect,#chatgpt-mermaid-\_r_g7\_ [data-look="neo"].node polygon{stroke:url(#chatgpt-mermaid-\_r_g7\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_g7\_ [data-look="neo"].swimlane.cluster rect{filter:none;}#chatgpt-mermaid-\_r_g7\_ [data-look="neo"].node path{stroke:url(#chatgpt-mermaid-\_r_g7\_-gradient);stroke-width:1px;}#chatgpt-mermaid-\_r_g7\_ [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_g7\_ [data-look="neo"].node .neo-line path{stroke:rgb(31, 78, 148);filter:none;}#chatgpt-mermaid-\_r_g7\_ [data-look="neo"].node circle{stroke:url(#chatgpt-mermaid-\_r_g7\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_g7\_ [data-look="neo"].node circle .state-start{fill:#000000;}#chatgpt-mermaid-\_r_g7\_ [data-look="neo"].icon-shape .icon{fill:url(#chatgpt-mermaid-\_r_g7\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_g7\_ [data-look="neo"].icon-shape .icon-neo path{stroke:url(#chatgpt-mermaid-\_r_g7\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_g7\_ .node text{font-size:14px;font-weight:600;letter-spacing:normal;fill:rgb(153, 206, 255);}#chatgpt-mermaid-\_r_g7\_ .edgeLabels text{font-size:13px;font-weight:600;letter-spacing:-0.08px;fill:rgb(153, 206, 255);}#chatgpt-mermaid-\_r_g7\_ .node tspan[font-weight="normal"],#chatgpt-mermaid-\_r_g7\_ .edgeLabels tspan[font-weight="normal"]{font-weight:600;}#chatgpt-mermaid-\_r_g7\_ .edgeLabel .label rect{opacity:1;rx:13px;ry:13px;fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-width:1px;}#chatgpt-mermaid-\_r_g7\_ .node rect,#chatgpt-mermaid-\_r_g7\_ .node circle,#chatgpt-mermaid-\_r_g7\_ .node ellipse,#chatgpt-mermaid-\_r_g7\_ .node polygon,#chatgpt-mermaid-\_r_g7\_ .node path{fill:rgb(0, 40, 77);stroke:rgba(255, 255, 255, 0.1);stroke-width:1px;}#chatgpt-mermaid-\_r_g7\_ .node rect{rx:16px;ry:16px;}#chatgpt-mermaid-\_r_g7\_ .mermaid-decision .label-container{fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-dasharray:2,2;}#chatgpt-mermaid-\_r_g7\_ .edgePaths .flowchart-link{stroke:rgb(175, 175, 175);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;}#chatgpt-mermaid-\_r_g7\_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_g7\_ :root{--mermaid-font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";}DeploymentReplicaSetPod 1Pod 2Pod 3ServiceSelectorMatching Pod LabelsEndpointSlice
+
+Important distinction:
+
+- Deployment manages application rollout and replica configuration.
+- ReplicaSet maintains the desired number of Pods.
+- Service provides a stable network endpoint.
+- EndpointSlice contains information about backend endpoints.
+- kube-proxy or an alternative networking implementation handles Service traffic forwarding.
+
+A Service does not create Pods or manage their replica count.
+
+## **5. How does a Service identify the correct Pods?**
+
+This is one of the most important concepts in Kubernetes.
+
+The answer is:
+
+**Labels and Selectors.**
+
+Let's understand this with an example.
+
+Suppose you have three payment Pods.
+
+Each Pod has this label:
+
+```yaml
+labels:
+  app: payment
+```
+
+Now you create a Service with this selector:
+
+```yaml
+selector:
+  app: payment
+```
+
+Kubernetes identifies Pods whose labels match the Service selector.
+
+### **Visual explanation**
+
+\#chatgpt-mermaid-\_r_go\_{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;fill:rgb(237, 237, 237);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#chatgpt-mermaid-\_r_go\_ .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_go\_ .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_go\_ .error-icon{fill:rgb(48, 48, 48);}#chatgpt-mermaid-\_r_go\_ .error-text{fill:rgb(237, 237, 237);stroke:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_go\_ .edge-thickness-normal{stroke-width:1px;}#chatgpt-mermaid-\_r_go\_ .edge-thickness-thick{stroke-width:3.5px;}#chatgpt-mermaid-\_r_go\_ .edge-pattern-solid{stroke-dasharray:0;}#chatgpt-mermaid-\_r_go\_ .edge-thickness-invisible{stroke-width:0;fill:none;}#chatgpt-mermaid-\_r_go\_ .edge-pattern-dashed{stroke-dasharray:3;}#chatgpt-mermaid-\_r_go\_ .edge-pattern-dotted{stroke-dasharray:2;}#chatgpt-mermaid-\_r_go\_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_go\_ .marker.cross{stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_go\_ svg{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;}#chatgpt-mermaid-\_r_go\_ p{margin:0;}#chatgpt-mermaid-\_r_go\_ .label{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_go\_ .cluster-label text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_go\_ .cluster-label span{color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_go\_ .cluster-label span p{background-color:transparent;}#chatgpt-mermaid-\_r_go\_ .label text,#chatgpt-mermaid-\_r_go\_ span{fill:rgb(237, 237, 237);color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_go\_ .node rect,#chatgpt-mermaid-\_r_go\_ .node circle,#chatgpt-mermaid-\_r_go\_ .node ellipse,#chatgpt-mermaid-\_r_go\_ .node polygon,#chatgpt-mermaid-\_r_go\_ .node path{fill:rgb(9, 23, 44);stroke:rgb(31, 78, 148);stroke-width:1px;}#chatgpt-mermaid-\_r_go\_ .rough-node .label text,#chatgpt-mermaid-\_r_go\_ .node .label text,#chatgpt-mermaid-\_r_go\_ .image-shape .label,#chatgpt-mermaid-\_r_go\_ .icon-shape .label{text-anchor:middle;}#chatgpt-mermaid-\_r_go\_ .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#chatgpt-mermaid-\_r_go\_ .rough-node .label,#chatgpt-mermaid-\_r_go\_ .node .label,#chatgpt-mermaid-\_r_go\_ .image-shape .label,#chatgpt-mermaid-\_r_go\_ .icon-shape .label{text-align:center;}#chatgpt-mermaid-\_r_go\_ .node.clickable{cursor:pointer;}#chatgpt-mermaid-\_r_go\_ .root .anchor path{fill:rgb(175, 175, 175)!important;stroke-width:0;stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_go\_ .arrowheadPath{fill:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_go\_ .edgePath .path{stroke:rgb(175, 175, 175);stroke-width:1px;}#chatgpt-mermaid-\_r_go\_ .flowchart-link{stroke:rgb(175, 175, 175);fill:none;}#chatgpt-mermaid-\_r_go\_ .edgeLabel{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-\_r_go\_ .edgeLabel p{background-color:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_go\_ .edgeLabel rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_go\_ .labelBkg{background-color:rgba(0, 0, 0, 0.5);}#chatgpt-mermaid-\_r_go\_ .cluster rect{fill:rgb(48, 48, 48);stroke:rgba(255, 255, 255, 0.15);stroke-width:1px;}#chatgpt-mermaid-\_r_go\_ .cluster text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_go\_ .cluster span{color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_go\_ div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:12px;background:rgb(48, 48, 48);border:1px solid rgba(255, 255, 255, 0.15);border-radius:2px;pointer-events:none;z-index:100;}#chatgpt-mermaid-\_r_go\_ .flowchartTitleText{text-anchor:middle;font-size:18px;fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_go\_ rect.text{fill:none;stroke-width:0;}#chatgpt-mermaid-\_r_go\_ .icon-shape,#chatgpt-mermaid-\_r_go\_ .image-shape{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-\_r_go\_ .icon-shape p,#chatgpt-mermaid-\_r_go\_ .image-shape p{background-color:rgb(0, 0, 0);padding:2px;}#chatgpt-mermaid-\_r_go\_ .icon-shape .label rect,#chatgpt-mermaid-\_r_go\_ .image-shape .label rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_go\_ .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#chatgpt-mermaid-\_r_go\_ .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#chatgpt-mermaid-\_r_go\_ .node .neo-node{stroke:rgb(31, 78, 148);}#chatgpt-mermaid-\_r_go\_ [data-look="neo"].node rect,#chatgpt-mermaid-\_r_go\_ [data-look="neo"].cluster rect,#chatgpt-mermaid-\_r_go\_ [data-look="neo"].node polygon{stroke:url(#chatgpt-mermaid-\_r_go\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_go\_ [data-look="neo"].swimlane.cluster rect{filter:none;}#chatgpt-mermaid-\_r_go\_ [data-look="neo"].node path{stroke:url(#chatgpt-mermaid-\_r_go\_-gradient);stroke-width:1px;}#chatgpt-mermaid-\_r_go\_ [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_go\_ [data-look="neo"].node .neo-line path{stroke:rgb(31, 78, 148);filter:none;}#chatgpt-mermaid-\_r_go\_ [data-look="neo"].node circle{stroke:url(#chatgpt-mermaid-\_r_go\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_go\_ [data-look="neo"].node circle .state-start{fill:#000000;}#chatgpt-mermaid-\_r_go\_ [data-look="neo"].icon-shape .icon{fill:url(#chatgpt-mermaid-\_r_go\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_go\_ [data-look="neo"].icon-shape .icon-neo path{stroke:url(#chatgpt-mermaid-\_r_go\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_go\_ .node text{font-size:14px;font-weight:600;letter-spacing:normal;fill:rgb(153, 206, 255);}#chatgpt-mermaid-\_r_go\_ .edgeLabels text{font-size:13px;font-weight:600;letter-spacing:-0.08px;fill:rgb(153, 206, 255);}#chatgpt-mermaid-\_r_go\_ .node tspan[font-weight="normal"],#chatgpt-mermaid-\_r_go\_ .edgeLabels tspan[font-weight="normal"]{font-weight:600;}#chatgpt-mermaid-\_r_go\_ .edgeLabel .label rect{opacity:1;rx:13px;ry:13px;fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-width:1px;}#chatgpt-mermaid-\_r_go\_ .node rect,#chatgpt-mermaid-\_r_go\_ .node circle,#chatgpt-mermaid-\_r_go\_ .node ellipse,#chatgpt-mermaid-\_r_go\_ .node polygon,#chatgpt-mermaid-\_r_go\_ .node path{fill:rgb(0, 40, 77);stroke:rgba(255, 255, 255, 0.1);stroke-width:1px;}#chatgpt-mermaid-\_r_go\_ .node rect{rx:16px;ry:16px;}#chatgpt-mermaid-\_r_go\_ .mermaid-decision .label-container{fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-dasharray:2,2;}#chatgpt-mermaid-\_r_go\_ .edgePaths .flowchart-link{stroke:rgb(175, 175, 175);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;}#chatgpt-mermaid-\_r_go\_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_go\_ :root{--mermaid-font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";}Payment ServiceSelector: app = paymentCheck Pod LabelsPod 1: app = paymentPod 2: app = paymentPod 3: app = paymentPod 4: app = frontendSelectedNot SelectedEndpointSlice
+
+The first three Pods match the selector.
+
+The fourth Pod does not match, so it is excluded.
+
+### **Example**
+
+**Pod YAML**
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: payment-pod-1
+  labels:
+    app: payment
+spec:
+  containers:
+    - name: payment-container
+      image: nginx:1.27
       ports:
-      - containerPort: 80
-
-  Service manifest — service.yaml
-
-  apiVersion: v1
-  kind: Service
-  metadata:
-    name: my-app-service
-  spec:
-    selector:
-      app: my-app        # ← the selector (must match the Pod label)
-    ports:
-    - port: 80           # Service port (what clients connect to)
-      targetPort: 80     # Port inside the Pod where the app listens
+        - containerPort: 80
+```
 
-  ▎ 💡  Golden Rule: Selector values must match label values exactly.
+Understand these fields:
 
-  ---
+| YAML field        | Explanation                                          |
+| ----------------- | ---------------------------------------------------- |
+| `apiVersion: v1`  | Uses the core Kubernetes API.                        |
+| `kind: Pod`       | Creates a Pod.                                       |
+| `metadata.name`   | Assigns the Pod name.                                |
+| `metadata.labels` | Assigns labels to the Pod.                           |
+| `app: payment`    | Identifies the application.                          |
+| `spec.containers` | Defines the containers.                              |
+| `image`           | Container image to run.                              |
+| `containerPort`   | Documents the application port inside the container. |
 
-  5. The 3 Ports You Must Understand 🚪
+**Important:** `containerPort` does not automatically configure networking or expose the application outside the Pod.
 
-  ┌────────────┬─────────────────────────────┬────────────────────────────────────────────────┐
-  │ Port Name  │       Where It Lives        │                  Who Uses It                   │
-  ├────────────┼─────────────────────────────┼────────────────────────────────────────────────┤
-  │ port       │ On the Service              │ Other Pods / clients connecting to the Service │
-  ├────────────┼─────────────────────────────┼────────────────────────────────────────────────┤
-  │ targetPort │ On the Pod                  │ The Service forwards traffic to this port      │
-  ├────────────┼─────────────────────────────┼────────────────────────────────────────────────┤
-  │ nodePort   │ On the Node (NodePort only) │ External traffic from outside the cluster      │
-  └────────────┴─────────────────────────────┴────────────────────────────────────────────────┘
+## **6. What happens if the Service selector is incorrect?**
 
-  ▎ 💡  Beginner Tip: port and targetPort can be the same number — they often are in tutorials. They're separate so you can expose a Pod on port 8080 using a friendly
-  ▎ Service port like 80.
+Let's introduce a common production issue.
 
-  ---
+Your Pod has:
 
-  6. Service Types at a Glance 🗂️ 
+```yaml
+labels:
+  app: payment
+```
 
-  There are 5 Service types in Kubernetes. Each gets a deep-dive in upcoming sessions.
+But your Service has:
 
-  ┌───────────────────────────────────────────┬─────────────────────────────────────────────┬─────────────────────────────────────────────────────────────┐
-  │                   Type                    │               Reachable From                │                         Common Use                          │
-  ├───────────────────────────────────────────┼─────────────────────────────────────────────┼─────────────────────────────────────────────────────────────┤
-  │ ClusterIP (default)                       │ Inside the cluster only                     │ Internal microservice-to-microservice communication         │
-  ├───────────────────────────────────────────┼─────────────────────────────────────────────┼─────────────────────────────────────────────────────────────┤
-  │ NodePort                                  │ Outside the cluster via <NodeIP>:<NodePort> │ Dev/test, simple external access                            │
-  ├───────────────────────────────────────────┼─────────────────────────────────────────────┼─────────────────────────────────────────────────────────────┤
-  │ LoadBalancer                              │ Outside via cloud load balancer             │ Production public-facing apps                               │
-  ├───────────────────────────────────────────┼─────────────────────────────────────────────┼─────────────────────────────────────────────────────────────┤
-  │ ExternalName                              │ Inside the cluster                          │ Alias to an external service (e.g., a database outside K8s) │
-  ├───────────────────────────────────────────┼─────────────────────────────────────────────┼─────────────────────────────────────────────────────────────┤
-  │ Headless (ClusterIP with clusterIP: None) │ Inside the cluster                          │ Pod-to-Pod direct access (e.g., StatefulSets)               │
-  └───────────────────────────────────────────┴─────────────────────────────────────────────┴─────────────────────────────────────────────────────────────┘
+```yaml
+selector:
+  app: payments
+```
 
-  📅  Upcoming sessions: Each type gets its own deep-dive with hands-on labs and 5 industry examples.
+Notice the difference:
 
-  ---
+- Pod label: `payment`
+- Service selector: `payments`
 
-  7. Hands-On Lab — Your First Service 🧪
+They do not match.
 
-  ▎ 🎯  Goal: Deploy 2 Nginx Pods, create a Service, and watch traffic flow to them.
+Therefore, the Service cannot discover that Pod through its selector.
 
-  Prerequisites
+### **Visual explanation**
 
-  - A running Kubernetes cluster (minikube, kind, Docker Desktop, KillerCoda, or any cloud cluster)
-  - kubectl installed and configured
-  - Verify with:
+\#chatgpt-mermaid-\_r_he\_{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;fill:rgb(237, 237, 237);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#chatgpt-mermaid-\_r_he\_ .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_he\_ .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_he\_ .error-icon{fill:rgb(48, 48, 48);}#chatgpt-mermaid-\_r_he\_ .error-text{fill:rgb(237, 237, 237);stroke:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_he\_ .edge-thickness-normal{stroke-width:1px;}#chatgpt-mermaid-\_r_he\_ .edge-thickness-thick{stroke-width:3.5px;}#chatgpt-mermaid-\_r_he\_ .edge-pattern-solid{stroke-dasharray:0;}#chatgpt-mermaid-\_r_he\_ .edge-thickness-invisible{stroke-width:0;fill:none;}#chatgpt-mermaid-\_r_he\_ .edge-pattern-dashed{stroke-dasharray:3;}#chatgpt-mermaid-\_r_he\_ .edge-pattern-dotted{stroke-dasharray:2;}#chatgpt-mermaid-\_r_he\_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_he\_ .marker.cross{stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_he\_ svg{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;}#chatgpt-mermaid-\_r_he\_ p{margin:0;}#chatgpt-mermaid-\_r_he\_ .label{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_he\_ .cluster-label text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_he\_ .cluster-label span{color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_he\_ .cluster-label span p{background-color:transparent;}#chatgpt-mermaid-\_r_he\_ .label text,#chatgpt-mermaid-\_r_he\_ span{fill:rgb(237, 237, 237);color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_he\_ .node rect,#chatgpt-mermaid-\_r_he\_ .node circle,#chatgpt-mermaid-\_r_he\_ .node ellipse,#chatgpt-mermaid-\_r_he\_ .node polygon,#chatgpt-mermaid-\_r_he\_ .node path{fill:rgb(9, 23, 44);stroke:rgb(31, 78, 148);stroke-width:1px;}#chatgpt-mermaid-\_r_he\_ .rough-node .label text,#chatgpt-mermaid-\_r_he\_ .node .label text,#chatgpt-mermaid-\_r_he\_ .image-shape .label,#chatgpt-mermaid-\_r_he\_ .icon-shape .label{text-anchor:middle;}#chatgpt-mermaid-\_r_he\_ .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#chatgpt-mermaid-\_r_he\_ .rough-node .label,#chatgpt-mermaid-\_r_he\_ .node .label,#chatgpt-mermaid-\_r_he\_ .image-shape .label,#chatgpt-mermaid-\_r_he\_ .icon-shape .label{text-align:center;}#chatgpt-mermaid-\_r_he\_ .node.clickable{cursor:pointer;}#chatgpt-mermaid-\_r_he\_ .root .anchor path{fill:rgb(175, 175, 175)!important;stroke-width:0;stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_he\_ .arrowheadPath{fill:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_he\_ .edgePath .path{stroke:rgb(175, 175, 175);stroke-width:1px;}#chatgpt-mermaid-\_r_he\_ .flowchart-link{stroke:rgb(175, 175, 175);fill:none;}#chatgpt-mermaid-\_r_he\_ .edgeLabel{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-\_r_he\_ .edgeLabel p{background-color:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_he\_ .edgeLabel rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_he\_ .labelBkg{background-color:rgba(0, 0, 0, 0.5);}#chatgpt-mermaid-\_r_he\_ .cluster rect{fill:rgb(48, 48, 48);stroke:rgba(255, 255, 255, 0.15);stroke-width:1px;}#chatgpt-mermaid-\_r_he\_ .cluster text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_he\_ .cluster span{color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_he\_ div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:12px;background:rgb(48, 48, 48);border:1px solid rgba(255, 255, 255, 0.15);border-radius:2px;pointer-events:none;z-index:100;}#chatgpt-mermaid-\_r_he\_ .flowchartTitleText{text-anchor:middle;font-size:18px;fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_he\_ rect.text{fill:none;stroke-width:0;}#chatgpt-mermaid-\_r_he\_ .icon-shape,#chatgpt-mermaid-\_r_he\_ .image-shape{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-\_r_he\_ .icon-shape p,#chatgpt-mermaid-\_r_he\_ .image-shape p{background-color:rgb(0, 0, 0);padding:2px;}#chatgpt-mermaid-\_r_he\_ .icon-shape .label rect,#chatgpt-mermaid-\_r_he\_ .image-shape .label rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_he\_ .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#chatgpt-mermaid-\_r_he\_ .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#chatgpt-mermaid-\_r_he\_ .node .neo-node{stroke:rgb(31, 78, 148);}#chatgpt-mermaid-\_r_he\_ [data-look="neo"].node rect,#chatgpt-mermaid-\_r_he\_ [data-look="neo"].cluster rect,#chatgpt-mermaid-\_r_he\_ [data-look="neo"].node polygon{stroke:url(#chatgpt-mermaid-\_r_he\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_he\_ [data-look="neo"].swimlane.cluster rect{filter:none;}#chatgpt-mermaid-\_r_he\_ [data-look="neo"].node path{stroke:url(#chatgpt-mermaid-\_r_he\_-gradient);stroke-width:1px;}#chatgpt-mermaid-\_r_he\_ [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_he\_ [data-look="neo"].node .neo-line path{stroke:rgb(31, 78, 148);filter:none;}#chatgpt-mermaid-\_r_he\_ [data-look="neo"].node circle{stroke:url(#chatgpt-mermaid-\_r_he\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_he\_ [data-look="neo"].node circle .state-start{fill:#000000;}#chatgpt-mermaid-\_r_he\_ [data-look="neo"].icon-shape .icon{fill:url(#chatgpt-mermaid-\_r_he\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_he\_ [data-look="neo"].icon-shape .icon-neo path{stroke:url(#chatgpt-mermaid-\_r_he\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_he\_ .node text{font-size:14px;font-weight:600;letter-spacing:normal;fill:rgb(153, 206, 255);}#chatgpt-mermaid-\_r_he\_ .edgeLabels text{font-size:13px;font-weight:600;letter-spacing:-0.08px;fill:rgb(153, 206, 255);}#chatgpt-mermaid-\_r_he\_ .node tspan[font-weight="normal"],#chatgpt-mermaid-\_r_he\_ .edgeLabels tspan[font-weight="normal"]{font-weight:600;}#chatgpt-mermaid-\_r_he\_ .edgeLabel .label rect{opacity:1;rx:13px;ry:13px;fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-width:1px;}#chatgpt-mermaid-\_r_he\_ .node rect,#chatgpt-mermaid-\_r_he\_ .node circle,#chatgpt-mermaid-\_r_he\_ .node ellipse,#chatgpt-mermaid-\_r_he\_ .node polygon,#chatgpt-mermaid-\_r_he\_ .node path{fill:rgb(0, 40, 77);stroke:rgba(255, 255, 255, 0.1);stroke-width:1px;}#chatgpt-mermaid-\_r_he\_ .node rect{rx:16px;ry:16px;}#chatgpt-mermaid-\_r_he\_ .mermaid-decision .label-container{fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-dasharray:2,2;}#chatgpt-mermaid-\_r_he\_ .edgePaths .flowchart-link{stroke:rgb(175, 175, 175);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;}#chatgpt-mermaid-\_r_he\_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_he\_ :root{--mermaid-font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";}Payment ServiceSelector: app = paymentsPayment PodLabel: app = paymentDo labels match?No matching backendendpointService has no usable backendApplication request failsNo
 
-  kubectl version --short
-  kubectl get nodes
+This is one of the most common troubleshooting scenarios that DevOps engineers encounter.
 
-  👉  KillerCoda: https://killercoda.com/playgrounds/scenario-kubernetes
+We will deliberately break and fix this scenario in Session 7.
 
-  ---
+## **7. Five real-world examples of Kubernetes Services**
 
-  Step 1 — Create a Deployment with 2 replicas
+Let's understand five situations where Services are useful.
 
-  Save this as deployment.yaml:
+### **Example 1: Frontend to Backend communication**
 
-  apiVersion: apps/v1
-  kind: Deployment
-  metadata:
-    name: hello-nginx
-  spec:
-    replicas: 2
-    selector:
-      matchLabels:
-        app: hello
-    template:
-      metadata:
-        labels:
-          app: hello
-      spec:
-        containers:
-        - name: nginx
-          image: nginx:1.27
-          ports:
-          - containerPort: 80
+An e-commerce frontend needs to communicate with the backend application.
 
-  Apply it and check:
+\#chatgpt-mermaid-\_r_hl\_{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;fill:rgb(237, 237, 237);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#chatgpt-mermaid-\_r_hl\_ .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_hl\_ .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_hl\_ .error-icon{fill:rgb(48, 48, 48);}#chatgpt-mermaid-\_r_hl\_ .error-text{fill:rgb(237, 237, 237);stroke:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_hl\_ .edge-thickness-normal{stroke-width:1px;}#chatgpt-mermaid-\_r_hl\_ .edge-thickness-thick{stroke-width:3.5px;}#chatgpt-mermaid-\_r_hl\_ .edge-pattern-solid{stroke-dasharray:0;}#chatgpt-mermaid-\_r_hl\_ .edge-thickness-invisible{stroke-width:0;fill:none;}#chatgpt-mermaid-\_r_hl\_ .edge-pattern-dashed{stroke-dasharray:3;}#chatgpt-mermaid-\_r_hl\_ .edge-pattern-dotted{stroke-dasharray:2;}#chatgpt-mermaid-\_r_hl\_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_hl\_ .marker.cross{stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_hl\_ svg{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;}#chatgpt-mermaid-\_r_hl\_ p{margin:0;}#chatgpt-mermaid-\_r_hl\_ .label{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_hl\_ .cluster-label text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_hl\_ .cluster-label span{color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_hl\_ .cluster-label span p{background-color:transparent;}#chatgpt-mermaid-\_r_hl\_ .label text,#chatgpt-mermaid-\_r_hl\_ span{fill:rgb(237, 237, 237);color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_hl\_ .node rect,#chatgpt-mermaid-\_r_hl\_ .node circle,#chatgpt-mermaid-\_r_hl\_ .node ellipse,#chatgpt-mermaid-\_r_hl\_ .node polygon,#chatgpt-mermaid-\_r_hl\_ .node path{fill:rgb(9, 23, 44);stroke:rgb(31, 78, 148);stroke-width:1px;}#chatgpt-mermaid-\_r_hl\_ .rough-node .label text,#chatgpt-mermaid-\_r_hl\_ .node .label text,#chatgpt-mermaid-\_r_hl\_ .image-shape .label,#chatgpt-mermaid-\_r_hl\_ .icon-shape .label{text-anchor:middle;}#chatgpt-mermaid-\_r_hl\_ .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#chatgpt-mermaid-\_r_hl\_ .rough-node .label,#chatgpt-mermaid-\_r_hl\_ .node .label,#chatgpt-mermaid-\_r_hl\_ .image-shape .label,#chatgpt-mermaid-\_r_hl\_ .icon-shape .label{text-align:center;}#chatgpt-mermaid-\_r_hl\_ .node.clickable{cursor:pointer;}#chatgpt-mermaid-\_r_hl\_ .root .anchor path{fill:rgb(175, 175, 175)!important;stroke-width:0;stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_hl\_ .arrowheadPath{fill:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_hl\_ .edgePath .path{stroke:rgb(175, 175, 175);stroke-width:1px;}#chatgpt-mermaid-\_r_hl\_ .flowchart-link{stroke:rgb(175, 175, 175);fill:none;}#chatgpt-mermaid-\_r_hl\_ .edgeLabel{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-\_r_hl\_ .edgeLabel p{background-color:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_hl\_ .edgeLabel rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_hl\_ .labelBkg{background-color:rgba(0, 0, 0, 0.5);}#chatgpt-mermaid-\_r_hl\_ .cluster rect{fill:rgb(48, 48, 48);stroke:rgba(255, 255, 255, 0.15);stroke-width:1px;}#chatgpt-mermaid-\_r_hl\_ .cluster text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_hl\_ .cluster span{color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_hl\_ div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:12px;background:rgb(48, 48, 48);border:1px solid rgba(255, 255, 255, 0.15);border-radius:2px;pointer-events:none;z-index:100;}#chatgpt-mermaid-\_r_hl\_ .flowchartTitleText{text-anchor:middle;font-size:18px;fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_hl\_ rect.text{fill:none;stroke-width:0;}#chatgpt-mermaid-\_r_hl\_ .icon-shape,#chatgpt-mermaid-\_r_hl\_ .image-shape{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-\_r_hl\_ .icon-shape p,#chatgpt-mermaid-\_r_hl\_ .image-shape p{background-color:rgb(0, 0, 0);padding:2px;}#chatgpt-mermaid-\_r_hl\_ .icon-shape .label rect,#chatgpt-mermaid-\_r_hl\_ .image-shape .label rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_hl\_ .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#chatgpt-mermaid-\_r_hl\_ .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#chatgpt-mermaid-\_r_hl\_ .node .neo-node{stroke:rgb(31, 78, 148);}#chatgpt-mermaid-\_r_hl\_ [data-look="neo"].node rect,#chatgpt-mermaid-\_r_hl\_ [data-look="neo"].cluster rect,#chatgpt-mermaid-\_r_hl\_ [data-look="neo"].node polygon{stroke:url(#chatgpt-mermaid-\_r_hl\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_hl\_ [data-look="neo"].swimlane.cluster rect{filter:none;}#chatgpt-mermaid-\_r_hl\_ [data-look="neo"].node path{stroke:url(#chatgpt-mermaid-\_r_hl\_-gradient);stroke-width:1px;}#chatgpt-mermaid-\_r_hl\_ [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_hl\_ [data-look="neo"].node .neo-line path{stroke:rgb(31, 78, 148);filter:none;}#chatgpt-mermaid-\_r_hl\_ [data-look="neo"].node circle{stroke:url(#chatgpt-mermaid-\_r_hl\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_hl\_ [data-look="neo"].node circle .state-start{fill:#000000;}#chatgpt-mermaid-\_r_hl\_ [data-look="neo"].icon-shape .icon{fill:url(#chatgpt-mermaid-\_r_hl\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_hl\_ [data-look="neo"].icon-shape .icon-neo path{stroke:url(#chatgpt-mermaid-\_r_hl\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_hl\_ .node text{font-size:14px;font-weight:600;letter-spacing:normal;fill:rgb(153, 206, 255);}#chatgpt-mermaid-\_r_hl\_ .edgeLabels text{font-size:13px;font-weight:600;letter-spacing:-0.08px;fill:rgb(153, 206, 255);}#chatgpt-mermaid-\_r_hl\_ .node tspan[font-weight="normal"],#chatgpt-mermaid-\_r_hl\_ .edgeLabels tspan[font-weight="normal"]{font-weight:600;}#chatgpt-mermaid-\_r_hl\_ .edgeLabel .label rect{opacity:1;rx:13px;ry:13px;fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-width:1px;}#chatgpt-mermaid-\_r_hl\_ .node rect,#chatgpt-mermaid-\_r_hl\_ .node circle,#chatgpt-mermaid-\_r_hl\_ .node ellipse,#chatgpt-mermaid-\_r_hl\_ .node polygon,#chatgpt-mermaid-\_r_hl\_ .node path{fill:rgb(0, 40, 77);stroke:rgba(255, 255, 255, 0.1);stroke-width:1px;}#chatgpt-mermaid-\_r_hl\_ .node rect{rx:16px;ry:16px;}#chatgpt-mermaid-\_r_hl\_ .mermaid-decision .label-container{fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-dasharray:2,2;}#chatgpt-mermaid-\_r_hl\_ .edgePaths .flowchart-link{stroke:rgb(175, 175, 175);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;}#chatgpt-mermaid-\_r_hl\_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_hl\_ :root{--mermaid-font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";}Frontend PodBackend ServiceBackend Pod 1Backend Pod 2Backend Pod 3
 
-  kubectl apply -f deployment.yaml
-  kubectl get pods -l app=hello
+**Why Service?**
 
-  Expected output (your Pod names will differ):
+The frontend does not need to know individual backend Pod IP addresses.
 
-  NAME                          READY   STATUS    RESTARTS   AGE
-  hello-nginx-7c5fb5f6f8-aaaaa   1/1     Running   0          10s
-  hello-nginx-7c5fb5f6f8-bbbbb   1/1     Running   0          10s
+### **Example 2: Backend to Database communication**
 
-  ---
+Backend applications need to communicate with a database.
 
-  Step 2 — Create the Service
+\#chatgpt-mermaid-\_r_hs\_{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;fill:rgb(237, 237, 237);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#chatgpt-mermaid-\_r_hs\_ .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_hs\_ .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_hs\_ .error-icon{fill:rgb(48, 48, 48);}#chatgpt-mermaid-\_r_hs\_ .error-text{fill:rgb(237, 237, 237);stroke:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_hs\_ .edge-thickness-normal{stroke-width:1px;}#chatgpt-mermaid-\_r_hs\_ .edge-thickness-thick{stroke-width:3.5px;}#chatgpt-mermaid-\_r_hs\_ .edge-pattern-solid{stroke-dasharray:0;}#chatgpt-mermaid-\_r_hs\_ .edge-thickness-invisible{stroke-width:0;fill:none;}#chatgpt-mermaid-\_r_hs\_ .edge-pattern-dashed{stroke-dasharray:3;}#chatgpt-mermaid-\_r_hs\_ .edge-pattern-dotted{stroke-dasharray:2;}#chatgpt-mermaid-\_r_hs\_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_hs\_ .marker.cross{stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_hs\_ svg{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;}#chatgpt-mermaid-\_r_hs\_ p{margin:0;}#chatgpt-mermaid-\_r_hs\_ .label{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_hs\_ .cluster-label text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_hs\_ .cluster-label span{color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_hs\_ .cluster-label span p{background-color:transparent;}#chatgpt-mermaid-\_r_hs\_ .label text,#chatgpt-mermaid-\_r_hs\_ span{fill:rgb(237, 237, 237);color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_hs\_ .node rect,#chatgpt-mermaid-\_r_hs\_ .node circle,#chatgpt-mermaid-\_r_hs\_ .node ellipse,#chatgpt-mermaid-\_r_hs\_ .node polygon,#chatgpt-mermaid-\_r_hs\_ .node path{fill:rgb(9, 23, 44);stroke:rgb(31, 78, 148);stroke-width:1px;}#chatgpt-mermaid-\_r_hs\_ .rough-node .label text,#chatgpt-mermaid-\_r_hs\_ .node .label text,#chatgpt-mermaid-\_r_hs\_ .image-shape .label,#chatgpt-mermaid-\_r_hs\_ .icon-shape .label{text-anchor:middle;}#chatgpt-mermaid-\_r_hs\_ .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#chatgpt-mermaid-\_r_hs\_ .rough-node .label,#chatgpt-mermaid-\_r_hs\_ .node .label,#chatgpt-mermaid-\_r_hs\_ .image-shape .label,#chatgpt-mermaid-\_r_hs\_ .icon-shape .label{text-align:center;}#chatgpt-mermaid-\_r_hs\_ .node.clickable{cursor:pointer;}#chatgpt-mermaid-\_r_hs\_ .root .anchor path{fill:rgb(175, 175, 175)!important;stroke-width:0;stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_hs\_ .arrowheadPath{fill:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_hs\_ .edgePath .path{stroke:rgb(175, 175, 175);stroke-width:1px;}#chatgpt-mermaid-\_r_hs\_ .flowchart-link{stroke:rgb(175, 175, 175);fill:none;}#chatgpt-mermaid-\_r_hs\_ .edgeLabel{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-\_r_hs\_ .edgeLabel p{background-color:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_hs\_ .edgeLabel rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_hs\_ .labelBkg{background-color:rgba(0, 0, 0, 0.5);}#chatgpt-mermaid-\_r_hs\_ .cluster rect{fill:rgb(48, 48, 48);stroke:rgba(255, 255, 255, 0.15);stroke-width:1px;}#chatgpt-mermaid-\_r_hs\_ .cluster text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_hs\_ .cluster span{color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_hs\_ div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:12px;background:rgb(48, 48, 48);border:1px solid rgba(255, 255, 255, 0.15);border-radius:2px;pointer-events:none;z-index:100;}#chatgpt-mermaid-\_r_hs\_ .flowchartTitleText{text-anchor:middle;font-size:18px;fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_hs\_ rect.text{fill:none;stroke-width:0;}#chatgpt-mermaid-\_r_hs\_ .icon-shape,#chatgpt-mermaid-\_r_hs\_ .image-shape{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-\_r_hs\_ .icon-shape p,#chatgpt-mermaid-\_r_hs\_ .image-shape p{background-color:rgb(0, 0, 0);padding:2px;}#chatgpt-mermaid-\_r_hs\_ .icon-shape .label rect,#chatgpt-mermaid-\_r_hs\_ .image-shape .label rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_hs\_ .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#chatgpt-mermaid-\_r_hs\_ .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#chatgpt-mermaid-\_r_hs\_ .node .neo-node{stroke:rgb(31, 78, 148);}#chatgpt-mermaid-\_r_hs\_ [data-look="neo"].node rect,#chatgpt-mermaid-\_r_hs\_ [data-look="neo"].cluster rect,#chatgpt-mermaid-\_r_hs\_ [data-look="neo"].node polygon{stroke:url(#chatgpt-mermaid-\_r_hs\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_hs\_ [data-look="neo"].swimlane.cluster rect{filter:none;}#chatgpt-mermaid-\_r_hs\_ [data-look="neo"].node path{stroke:url(#chatgpt-mermaid-\_r_hs\_-gradient);stroke-width:1px;}#chatgpt-mermaid-\_r_hs\_ [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_hs\_ [data-look="neo"].node .neo-line path{stroke:rgb(31, 78, 148);filter:none;}#chatgpt-mermaid-\_r_hs\_ [data-look="neo"].node circle{stroke:url(#chatgpt-mermaid-\_r_hs\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_hs\_ [data-look="neo"].node circle .state-start{fill:#000000;}#chatgpt-mermaid-\_r_hs\_ [data-look="neo"].icon-shape .icon{fill:url(#chatgpt-mermaid-\_r_hs\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_hs\_ [data-look="neo"].icon-shape .icon-neo path{stroke:url(#chatgpt-mermaid-\_r_hs\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_hs\_ .node text{font-size:14px;font-weight:600;letter-spacing:normal;fill:rgb(153, 206, 255);}#chatgpt-mermaid-\_r_hs\_ .edgeLabels text{font-size:13px;font-weight:600;letter-spacing:-0.08px;fill:rgb(153, 206, 255);}#chatgpt-mermaid-\_r_hs\_ .node tspan[font-weight="normal"],#chatgpt-mermaid-\_r_hs\_ .edgeLabels tspan[font-weight="normal"]{font-weight:600;}#chatgpt-mermaid-\_r_hs\_ .edgeLabel .label rect{opacity:1;rx:13px;ry:13px;fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-width:1px;}#chatgpt-mermaid-\_r_hs\_ .node rect,#chatgpt-mermaid-\_r_hs\_ .node circle,#chatgpt-mermaid-\_r_hs\_ .node ellipse,#chatgpt-mermaid-\_r_hs\_ .node polygon,#chatgpt-mermaid-\_r_hs\_ .node path{fill:rgb(0, 40, 77);stroke:rgba(255, 255, 255, 0.1);stroke-width:1px;}#chatgpt-mermaid-\_r_hs\_ .node rect{rx:16px;ry:16px;}#chatgpt-mermaid-\_r_hs\_ .mermaid-decision .label-container{fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-dasharray:2,2;}#chatgpt-mermaid-\_r_hs\_ .edgePaths .flowchart-link{stroke:rgb(175, 175, 175);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;}#chatgpt-mermaid-\_r_hs\_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_hs\_ :root{--mermaid-font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";}Backend PodDatabase ServiceDatabase Pod
 
-  Save this as service.yaml:
+**Why Service?**
 
-  apiVersion: v1
-  kind: Service
-  metadata:
-    name: hello-service
-  spec:
-    type: ClusterIP          # ← default; we'll explore other types later
-    selector:
-      app: hello             # ← must match the Pod label
-    ports:
-    - port: 80
-      targetPort: 80
+The backend can connect using the database Service DNS name.
 
-  Apply it:
+### **Example 3: Microservices communication**
 
-  kubectl apply -f service.yaml
-  kubectl get service hello-service
+An online shopping platform has multiple microservices.
 
-  Expected output:
+\#chatgpt-mermaid-\_r_ht\_{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;fill:rgb(237, 237, 237);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#chatgpt-mermaid-\_r_ht\_ .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_ht\_ .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_ht\_ .error-icon{fill:rgb(48, 48, 48);}#chatgpt-mermaid-\_r_ht\_ .error-text{fill:rgb(237, 237, 237);stroke:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_ht\_ .edge-thickness-normal{stroke-width:1px;}#chatgpt-mermaid-\_r_ht\_ .edge-thickness-thick{stroke-width:3.5px;}#chatgpt-mermaid-\_r_ht\_ .edge-pattern-solid{stroke-dasharray:0;}#chatgpt-mermaid-\_r_ht\_ .edge-thickness-invisible{stroke-width:0;fill:none;}#chatgpt-mermaid-\_r_ht\_ .edge-pattern-dashed{stroke-dasharray:3;}#chatgpt-mermaid-\_r_ht\_ .edge-pattern-dotted{stroke-dasharray:2;}#chatgpt-mermaid-\_r_ht\_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_ht\_ .marker.cross{stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_ht\_ svg{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;}#chatgpt-mermaid-\_r_ht\_ p{margin:0;}#chatgpt-mermaid-\_r_ht\_ .label{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_ht\_ .cluster-label text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_ht\_ .cluster-label span{color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_ht\_ .cluster-label span p{background-color:transparent;}#chatgpt-mermaid-\_r_ht\_ .label text,#chatgpt-mermaid-\_r_ht\_ span{fill:rgb(237, 237, 237);color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_ht\_ .node rect,#chatgpt-mermaid-\_r_ht\_ .node circle,#chatgpt-mermaid-\_r_ht\_ .node ellipse,#chatgpt-mermaid-\_r_ht\_ .node polygon,#chatgpt-mermaid-\_r_ht\_ .node path{fill:rgb(9, 23, 44);stroke:rgb(31, 78, 148);stroke-width:1px;}#chatgpt-mermaid-\_r_ht\_ .rough-node .label text,#chatgpt-mermaid-\_r_ht\_ .node .label text,#chatgpt-mermaid-\_r_ht\_ .image-shape .label,#chatgpt-mermaid-\_r_ht\_ .icon-shape .label{text-anchor:middle;}#chatgpt-mermaid-\_r_ht\_ .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#chatgpt-mermaid-\_r_ht\_ .rough-node .label,#chatgpt-mermaid-\_r_ht\_ .node .label,#chatgpt-mermaid-\_r_ht\_ .image-shape .label,#chatgpt-mermaid-\_r_ht\_ .icon-shape .label{text-align:center;}#chatgpt-mermaid-\_r_ht\_ .node.clickable{cursor:pointer;}#chatgpt-mermaid-\_r_ht\_ .root .anchor path{fill:rgb(175, 175, 175)!important;stroke-width:0;stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_ht\_ .arrowheadPath{fill:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_ht\_ .edgePath .path{stroke:rgb(175, 175, 175);stroke-width:1px;}#chatgpt-mermaid-\_r_ht\_ .flowchart-link{stroke:rgb(175, 175, 175);fill:none;}#chatgpt-mermaid-\_r_ht\_ .edgeLabel{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-\_r_ht\_ .edgeLabel p{background-color:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_ht\_ .edgeLabel rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_ht\_ .labelBkg{background-color:rgba(0, 0, 0, 0.5);}#chatgpt-mermaid-\_r_ht\_ .cluster rect{fill:rgb(48, 48, 48);stroke:rgba(255, 255, 255, 0.15);stroke-width:1px;}#chatgpt-mermaid-\_r_ht\_ .cluster text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_ht\_ .cluster span{color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_ht\_ div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:12px;background:rgb(48, 48, 48);border:1px solid rgba(255, 255, 255, 0.15);border-radius:2px;pointer-events:none;z-index:100;}#chatgpt-mermaid-\_r_ht\_ .flowchartTitleText{text-anchor:middle;font-size:18px;fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_ht\_ rect.text{fill:none;stroke-width:0;}#chatgpt-mermaid-\_r_ht\_ .icon-shape,#chatgpt-mermaid-\_r_ht\_ .image-shape{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-\_r_ht\_ .icon-shape p,#chatgpt-mermaid-\_r_ht\_ .image-shape p{background-color:rgb(0, 0, 0);padding:2px;}#chatgpt-mermaid-\_r_ht\_ .icon-shape .label rect,#chatgpt-mermaid-\_r_ht\_ .image-shape .label rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_ht\_ .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#chatgpt-mermaid-\_r_ht\_ .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#chatgpt-mermaid-\_r_ht\_ .node .neo-node{stroke:rgb(31, 78, 148);}#chatgpt-mermaid-\_r_ht\_ [data-look="neo"].node rect,#chatgpt-mermaid-\_r_ht\_ [data-look="neo"].cluster rect,#chatgpt-mermaid-\_r_ht\_ [data-look="neo"].node polygon{stroke:url(#chatgpt-mermaid-\_r_ht\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_ht\_ [data-look="neo"].swimlane.cluster rect{filter:none;}#chatgpt-mermaid-\_r_ht\_ [data-look="neo"].node path{stroke:url(#chatgpt-mermaid-\_r_ht\_-gradient);stroke-width:1px;}#chatgpt-mermaid-\_r_ht\_ [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_ht\_ [data-look="neo"].node .neo-line path{stroke:rgb(31, 78, 148);filter:none;}#chatgpt-mermaid-\_r_ht\_ [data-look="neo"].node circle{stroke:url(#chatgpt-mermaid-\_r_ht\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_ht\_ [data-look="neo"].node circle .state-start{fill:#000000;}#chatgpt-mermaid-\_r_ht\_ [data-look="neo"].icon-shape .icon{fill:url(#chatgpt-mermaid-\_r_ht\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_ht\_ [data-look="neo"].icon-shape .icon-neo path{stroke:url(#chatgpt-mermaid-\_r_ht\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_ht\_ .node text{font-size:14px;font-weight:600;letter-spacing:normal;fill:rgb(153, 206, 255);}#chatgpt-mermaid-\_r_ht\_ .edgeLabels text{font-size:13px;font-weight:600;letter-spacing:-0.08px;fill:rgb(153, 206, 255);}#chatgpt-mermaid-\_r_ht\_ .node tspan[font-weight="normal"],#chatgpt-mermaid-\_r_ht\_ .edgeLabels tspan[font-weight="normal"]{font-weight:600;}#chatgpt-mermaid-\_r_ht\_ .edgeLabel .label rect{opacity:1;rx:13px;ry:13px;fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-width:1px;}#chatgpt-mermaid-\_r_ht\_ .node rect,#chatgpt-mermaid-\_r_ht\_ .node circle,#chatgpt-mermaid-\_r_ht\_ .node ellipse,#chatgpt-mermaid-\_r_ht\_ .node polygon,#chatgpt-mermaid-\_r_ht\_ .node path{fill:rgb(0, 40, 77);stroke:rgba(255, 255, 255, 0.1);stroke-width:1px;}#chatgpt-mermaid-\_r_ht\_ .node rect{rx:16px;ry:16px;}#chatgpt-mermaid-\_r_ht\_ .mermaid-decision .label-container{fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-dasharray:2,2;}#chatgpt-mermaid-\_r_ht\_ .edgePaths .flowchart-link{stroke:rgb(175, 175, 175);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;}#chatgpt-mermaid-\_r_ht\_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_ht\_ :root{--mermaid-font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";}Order ServicePayment ServicePayment PodsInventory ServiceInventory PodsNotification ServiceNotification Pods
 
-  NAME            TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)   AGE
-  hello-service   ClusterIP   10.96.123.45    <none>        80/TCP    8s
+**Why Service?**
 
-  ---
+Each microservice gets a stable internal network endpoint.
 
-  Step 3 — See the Magic: Endpoints
+### **Example 4: External users accessing an application**
 
-  kubectl get endpoints hello-service
+An application needs to be accessed from outside the Kubernetes cluster.
 
-  Expected output:
+\#chatgpt-mermaid-\_r_ia\_{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;fill:rgb(237, 237, 237);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#chatgpt-mermaid-\_r_ia\_ .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_ia\_ .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_ia\_ .error-icon{fill:rgb(48, 48, 48);}#chatgpt-mermaid-\_r_ia\_ .error-text{fill:rgb(237, 237, 237);stroke:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_ia\_ .edge-thickness-normal{stroke-width:1px;}#chatgpt-mermaid-\_r_ia\_ .edge-thickness-thick{stroke-width:3.5px;}#chatgpt-mermaid-\_r_ia\_ .edge-pattern-solid{stroke-dasharray:0;}#chatgpt-mermaid-\_r_ia\_ .edge-thickness-invisible{stroke-width:0;fill:none;}#chatgpt-mermaid-\_r_ia\_ .edge-pattern-dashed{stroke-dasharray:3;}#chatgpt-mermaid-\_r_ia\_ .edge-pattern-dotted{stroke-dasharray:2;}#chatgpt-mermaid-\_r_ia\_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_ia\_ .marker.cross{stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_ia\_ svg{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;}#chatgpt-mermaid-\_r_ia\_ p{margin:0;}#chatgpt-mermaid-\_r_ia\_ .label{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_ia\_ .cluster-label text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_ia\_ .cluster-label span{color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_ia\_ .cluster-label span p{background-color:transparent;}#chatgpt-mermaid-\_r_ia\_ .label text,#chatgpt-mermaid-\_r_ia\_ span{fill:rgb(237, 237, 237);color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_ia\_ .node rect,#chatgpt-mermaid-\_r_ia\_ .node circle,#chatgpt-mermaid-\_r_ia\_ .node ellipse,#chatgpt-mermaid-\_r_ia\_ .node polygon,#chatgpt-mermaid-\_r_ia\_ .node path{fill:rgb(9, 23, 44);stroke:rgb(31, 78, 148);stroke-width:1px;}#chatgpt-mermaid-\_r_ia\_ .rough-node .label text,#chatgpt-mermaid-\_r_ia\_ .node .label text,#chatgpt-mermaid-\_r_ia\_ .image-shape .label,#chatgpt-mermaid-\_r_ia\_ .icon-shape .label{text-anchor:middle;}#chatgpt-mermaid-\_r_ia\_ .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#chatgpt-mermaid-\_r_ia\_ .rough-node .label,#chatgpt-mermaid-\_r_ia\_ .node .label,#chatgpt-mermaid-\_r_ia\_ .image-shape .label,#chatgpt-mermaid-\_r_ia\_ .icon-shape .label{text-align:center;}#chatgpt-mermaid-\_r_ia\_ .node.clickable{cursor:pointer;}#chatgpt-mermaid-\_r_ia\_ .root .anchor path{fill:rgb(175, 175, 175)!important;stroke-width:0;stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_ia\_ .arrowheadPath{fill:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_ia\_ .edgePath .path{stroke:rgb(175, 175, 175);stroke-width:1px;}#chatgpt-mermaid-\_r_ia\_ .flowchart-link{stroke:rgb(175, 175, 175);fill:none;}#chatgpt-mermaid-\_r_ia\_ .edgeLabel{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-\_r_ia\_ .edgeLabel p{background-color:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_ia\_ .edgeLabel rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_ia\_ .labelBkg{background-color:rgba(0, 0, 0, 0.5);}#chatgpt-mermaid-\_r_ia\_ .cluster rect{fill:rgb(48, 48, 48);stroke:rgba(255, 255, 255, 0.15);stroke-width:1px;}#chatgpt-mermaid-\_r_ia\_ .cluster text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_ia\_ .cluster span{color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_ia\_ div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:12px;background:rgb(48, 48, 48);border:1px solid rgba(255, 255, 255, 0.15);border-radius:2px;pointer-events:none;z-index:100;}#chatgpt-mermaid-\_r_ia\_ .flowchartTitleText{text-anchor:middle;font-size:18px;fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_ia\_ rect.text{fill:none;stroke-width:0;}#chatgpt-mermaid-\_r_ia\_ .icon-shape,#chatgpt-mermaid-\_r_ia\_ .image-shape{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-\_r_ia\_ .icon-shape p,#chatgpt-mermaid-\_r_ia\_ .image-shape p{background-color:rgb(0, 0, 0);padding:2px;}#chatgpt-mermaid-\_r_ia\_ .icon-shape .label rect,#chatgpt-mermaid-\_r_ia\_ .image-shape .label rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_ia\_ .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#chatgpt-mermaid-\_r_ia\_ .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#chatgpt-mermaid-\_r_ia\_ .node .neo-node{stroke:rgb(31, 78, 148);}#chatgpt-mermaid-\_r_ia\_ [data-look="neo"].node rect,#chatgpt-mermaid-\_r_ia\_ [data-look="neo"].cluster rect,#chatgpt-mermaid-\_r_ia\_ [data-look="neo"].node polygon{stroke:url(#chatgpt-mermaid-\_r_ia\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_ia\_ [data-look="neo"].swimlane.cluster rect{filter:none;}#chatgpt-mermaid-\_r_ia\_ [data-look="neo"].node path{stroke:url(#chatgpt-mermaid-\_r_ia\_-gradient);stroke-width:1px;}#chatgpt-mermaid-\_r_ia\_ [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_ia\_ [data-look="neo"].node .neo-line path{stroke:rgb(31, 78, 148);filter:none;}#chatgpt-mermaid-\_r_ia\_ [data-look="neo"].node circle{stroke:url(#chatgpt-mermaid-\_r_ia\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_ia\_ [data-look="neo"].node circle .state-start{fill:#000000;}#chatgpt-mermaid-\_r_ia\_ [data-look="neo"].icon-shape .icon{fill:url(#chatgpt-mermaid-\_r_ia\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_ia\_ [data-look="neo"].icon-shape .icon-neo path{stroke:url(#chatgpt-mermaid-\_r_ia\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_ia\_ .node text{font-size:14px;font-weight:600;letter-spacing:normal;fill:rgb(153, 206, 255);}#chatgpt-mermaid-\_r_ia\_ .edgeLabels text{font-size:13px;font-weight:600;letter-spacing:-0.08px;fill:rgb(153, 206, 255);}#chatgpt-mermaid-\_r_ia\_ .node tspan[font-weight="normal"],#chatgpt-mermaid-\_r_ia\_ .edgeLabels tspan[font-weight="normal"]{font-weight:600;}#chatgpt-mermaid-\_r_ia\_ .edgeLabel .label rect{opacity:1;rx:13px;ry:13px;fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-width:1px;}#chatgpt-mermaid-\_r_ia\_ .node rect,#chatgpt-mermaid-\_r_ia\_ .node circle,#chatgpt-mermaid-\_r_ia\_ .node ellipse,#chatgpt-mermaid-\_r_ia\_ .node polygon,#chatgpt-mermaid-\_r_ia\_ .node path{fill:rgb(0, 40, 77);stroke:rgba(255, 255, 255, 0.1);stroke-width:1px;}#chatgpt-mermaid-\_r_ia\_ .node rect{rx:16px;ry:16px;}#chatgpt-mermaid-\_r_ia\_ .mermaid-decision .label-container{fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-dasharray:2,2;}#chatgpt-mermaid-\_r_ia\_ .edgePaths .flowchart-link{stroke:rgb(175, 175, 175);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;}#chatgpt-mermaid-\_r_ia\_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_ia\_ :root{--mermaid-font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";}External UserCloud Load BalancerLoadBalancer ServiceApplication Pods
 
-  NAME            ENDPOINTS                       AGE
-  hello-service   10.244.1.4:80,10.244.2.7:80     12s
+**Why Service?**
 
-  🎉  That's the Service's internal list of Pods! It found them automatically because the selector matched the label.
+A LoadBalancer Service can integrate with a supported infrastructure load balancer.
 
-  ---
+### **Example 5: Stateful application communication**
 
-  Step 4 — Test Load Balancing
+Consider a database cluster where individual database members need to be discovered.
 
-  kubectl run curl-test --image=radial/busyboxplus:curl -it --rm --restart=Never -- curl -s http://hello-service
-
-  Run it 5 times — each request will likely hit a different Pod. That's load balancing in action!
-
-  ▎ 💡  If radial/busyboxplus:curl is blocked, use nicolaka/netshoot or any curl-capable image available in your environment.
-
-  ---
-
-  Step 5 — Watch the Service Auto-Update
-
-  # Scale up
-  kubectl scale deployment hello-nginx --replicas=4
-  kubectl get endpoints hello-service    # now 4 IPs!
-
-  # Scale down
-  kubectl scale deployment hello-nginx --replicas=1
-  kubectl get endpoints hello-service    # now 1 IP!
-
-  🔥  The Service automatically updated its Endpoints list — no restart needed.
-
-  ---
-
-  Step 6 — Cleanup
-
-  kubectl delete -f deployment.yaml
-  kubectl delete -f service.yaml
-
-  ---
-
-  8. Common Beginner Mistakes 🚧
-
-  ┌─────────────────────────────────────────┬───────────────────────────────────────────────────────┬──────────────────────────────────────────────────────────────────┐
-  │                 Mistake                 │                     What Happens                      │                               Fix                                │
-  ├─────────────────────────────────────────┼───────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────┤
-  │ Selector value doesn't match labels     │ Service has no Endpoints; traffic fails               │ Run kubectl describe service <name> to see why                   │
-  ├─────────────────────────────────────────┼───────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────┤
-  │ Wrong targetPort                        │ Service forwards to a port nothing is listening on    │ Confirm with kubectl get pod <pod> -o yaml and look at           │
-  │                                         │                                                       │ containerPort                                                    │
-  ├─────────────────────────────────────────┼───────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────┤
-  │ Forgot containerPort in Pod spec        │ Connection refused even though labels match           │ Always declare the port the app actually listens on              │
-  ├─────────────────────────────────────────┼───────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────┤
-  │ Same name used for Deployment and       │ No functional problem, but easy to confuse in kubectl │ Use clear, distinct names                                        │
-  │ Service                                 │  get                                                  │                                                                  │
-  └─────────────────────────────────────────┴───────────────────────────────────────────────────────┴──────────────────────────────────────────────────────────────────┘
-
-  ---
-
-  9. Recap ✅
-
-  - A Service is a stable network entry point for a group of Pods.
-  - It solves the problem of Pods being temporary.
-  - It performs service discovery, load balancing, and provides a stable IP / DNS.
-  - It uses labels + selectors to find Pods.
-  - There are 5 Service types — each is covered in upcoming sessions.
-
-  ---
-
-  10. Quick Quiz 📝
-
-  Try to answer without scrolling back up:
-
-  1. Why can't we just use Pod IPs directly in Kubernetes?
-  2. What's the difference between port and targetPort?
-  3. What command shows the list of Pods a Service is sending traffic to?
-  4. If you change a Pod's label from app=hello to app=hello-v2, what happens to the Service?
-  5. Which Service type is the default in Kubernetes?
-
-  <details>
-  <summary>🔎  Click to reveal answers</summary>
-
-  1. Pods are ephemeral — their IPs change when they restart, get rescheduled, or scale.
-  2. port lives on the Service; targetPort lives on the Pod where the app actually listens.
-  3. kubectl get endpoints <service-name> (short form: kubectl get ep).
-  4. The Service stops sending traffic to that Pod — it no longer matches the selector.
-  5. ClusterIP is the default type.
-
-  </details>
-
-  ---
+\#chatgpt-mermaid-\_r_in\_{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;fill:rgb(237, 237, 237);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#chatgpt-mermaid-\_r_in\_ .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_in\_ .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_in\_ .error-icon{fill:rgb(48, 48, 48);}#chatgpt-mermaid-\_r_in\_ .error-text{fill:rgb(237, 237, 237);stroke:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_in\_ .edge-thickness-normal{stroke-width:1px;}#chatgpt-mermaid-\_r_in\_ .edge-thickness-thick{stroke-width:3.5px;}#chatgpt-mermaid-\_r_in\_ .edge-pattern-solid{stroke-dasharray:0;}#chatgpt-mermaid-\_r_in\_ .edge-thickness-invisible{stroke-width:0;fill:none;}#chatgpt-mermaid-\_r_in\_ .edge-pattern-dashed{stroke-dasharray:3;}#chatgpt-mermaid-\_r_in\_ .edge-pattern-dotted{stroke-dasharray:2;}#chatgpt-mermaid-\_r_in\_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_in\_ .marker.cross{stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_in\_ svg{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;}#chatgpt-mermaid-\_r_in\_ p{margin:0;}#chatgpt-mermaid-\_r_in\_ .label{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_in\_ .cluster-label text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_in\_ .cluster-label span{color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_in\_ .cluster-label span p{background-color:transparent;}#chatgpt-mermaid-\_r_in\_ .label text,#chatgpt-mermaid-\_r_in\_ span{fill:rgb(237, 237, 237);color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_in\_ .node rect,#chatgpt-mermaid-\_r_in\_ .node circle,#chatgpt-mermaid-\_r_in\_ .node ellipse,#chatgpt-mermaid-\_r_in\_ .node polygon,#chatgpt-mermaid-\_r_in\_ .node path{fill:rgb(9, 23, 44);stroke:rgb(31, 78, 148);stroke-width:1px;}#chatgpt-mermaid-\_r_in\_ .rough-node .label text,#chatgpt-mermaid-\_r_in\_ .node .label text,#chatgpt-mermaid-\_r_in\_ .image-shape .label,#chatgpt-mermaid-\_r_in\_ .icon-shape .label{text-anchor:middle;}#chatgpt-mermaid-\_r_in\_ .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#chatgpt-mermaid-\_r_in\_ .rough-node .label,#chatgpt-mermaid-\_r_in\_ .node .label,#chatgpt-mermaid-\_r_in\_ .image-shape .label,#chatgpt-mermaid-\_r_in\_ .icon-shape .label{text-align:center;}#chatgpt-mermaid-\_r_in\_ .node.clickable{cursor:pointer;}#chatgpt-mermaid-\_r_in\_ .root .anchor path{fill:rgb(175, 175, 175)!important;stroke-width:0;stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_in\_ .arrowheadPath{fill:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_in\_ .edgePath .path{stroke:rgb(175, 175, 175);stroke-width:1px;}#chatgpt-mermaid-\_r_in\_ .flowchart-link{stroke:rgb(175, 175, 175);fill:none;}#chatgpt-mermaid-\_r_in\_ .edgeLabel{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-\_r_in\_ .edgeLabel p{background-color:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_in\_ .edgeLabel rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_in\_ .labelBkg{background-color:rgba(0, 0, 0, 0.5);}#chatgpt-mermaid-\_r_in\_ .cluster rect{fill:rgb(48, 48, 48);stroke:rgba(255, 255, 255, 0.15);stroke-width:1px;}#chatgpt-mermaid-\_r_in\_ .cluster text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_in\_ .cluster span{color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_in\_ div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:12px;background:rgb(48, 48, 48);border:1px solid rgba(255, 255, 255, 0.15);border-radius:2px;pointer-events:none;z-index:100;}#chatgpt-mermaid-\_r_in\_ .flowchartTitleText{text-anchor:middle;font-size:18px;fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_in\_ rect.text{fill:none;stroke-width:0;}#chatgpt-mermaid-\_r_in\_ .icon-shape,#chatgpt-mermaid-\_r_in\_ .image-shape{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-\_r_in\_ .icon-shape p,#chatgpt-mermaid-\_r_in\_ .image-shape p{background-color:rgb(0, 0, 0);padding:2px;}#chatgpt-mermaid-\_r_in\_ .icon-shape .label rect,#chatgpt-mermaid-\_r_in\_ .image-shape .label rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_in\_ .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#chatgpt-mermaid-\_r_in\_ .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#chatgpt-mermaid-\_r_in\_ .node .neo-node{stroke:rgb(31, 78, 148);}#chatgpt-mermaid-\_r_in\_ [data-look="neo"].node rect,#chatgpt-mermaid-\_r_in\_ [data-look="neo"].cluster rect,#chatgpt-mermaid-\_r_in\_ [data-look="neo"].node polygon{stroke:url(#chatgpt-mermaid-\_r_in\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_in\_ [data-look="neo"].swimlane.cluster rect{filter:none;}#chatgpt-mermaid-\_r_in\_ [data-look="neo"].node path{stroke:url(#chatgpt-mermaid-\_r_in\_-gradient);stroke-width:1px;}#chatgpt-mermaid-\_r_in\_ [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_in\_ [data-look="neo"].node .neo-line path{stroke:rgb(31, 78, 148);filter:none;}#chatgpt-mermaid-\_r_in\_ [data-look="neo"].node circle{stroke:url(#chatgpt-mermaid-\_r_in\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_in\_ [data-look="neo"].node circle .state-start{fill:#000000;}#chatgpt-mermaid-\_r_in\_ [data-look="neo"].icon-shape .icon{fill:url(#chatgpt-mermaid-\_r_in\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_in\_ [data-look="neo"].icon-shape .icon-neo path{stroke:url(#chatgpt-mermaid-\_r_in\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_in\_ .node text{font-size:14px;font-weight:600;letter-spacing:normal;fill:rgb(153, 206, 255);}#chatgpt-mermaid-\_r_in\_ .edgeLabels text{font-size:13px;font-weight:600;letter-spacing:-0.08px;fill:rgb(153, 206, 255);}#chatgpt-mermaid-\_r_in\_ .node tspan[font-weight="normal"],#chatgpt-mermaid-\_r_in\_ .edgeLabels tspan[font-weight="normal"]{font-weight:600;}#chatgpt-mermaid-\_r_in\_ .edgeLabel .label rect{opacity:1;rx:13px;ry:13px;fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-width:1px;}#chatgpt-mermaid-\_r_in\_ .node rect,#chatgpt-mermaid-\_r_in\_ .node circle,#chatgpt-mermaid-\_r_in\_ .node ellipse,#chatgpt-mermaid-\_r_in\_ .node polygon,#chatgpt-mermaid-\_r_in\_ .node path{fill:rgb(0, 40, 77);stroke:rgba(255, 255, 255, 0.1);stroke-width:1px;}#chatgpt-mermaid-\_r_in\_ .node rect{rx:16px;ry:16px;}#chatgpt-mermaid-\_r_in\_ .mermaid-decision .label-container{fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-dasharray:2,2;}#chatgpt-mermaid-\_r_in\_ .edgePaths .flowchart-link{stroke:rgb(175, 175, 175);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;}#chatgpt-mermaid-\_r_in\_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_in\_ :root{--mermaid-font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";}Database ClientHeadless ServiceDatabase Pod 0Database Pod 1Database Pod 2
+
+**Why Service?**
+
+A Headless Service supports DNS discovery of individual backend Pods rather than providing a normal virtual ClusterIP.
+
+## **8. Important concepts students must remember**
+
+| Question                                  | Answer                                      |
+| ----------------------------------------- | ------------------------------------------- |
+| What is a Kubernetes Service?             | Stable network endpoint for accessing Pods. |
+| Why do we need Services?                  | Pod IP addresses can change.                |
+| Does a Service create Pods?               | No.                                         |
+| Does a Service restart Pods?              | No.                                         |
+| How does a Service identify Pods?         | Labels and selectors.                       |
+| What stores backend endpoint information? | EndpointSlices.                             |
+| Can a Service point to multiple Pods?     | Yes.                                        |
+| Can a Service exist without a selector?   | Yes.                                        |
+| Can a Service exist without a Deployment? | Yes.                                        |
+| Does every Service have a ClusterIP?      | No.                                         |
+
+## **9. Classroom activity – Test your understanding**
+
+Ask students to answer these questions without looking at the notes.
+
+**Theory questions**
+
+1. Why are Pod IP addresses temporary?
+2. What happens when a Pod crashes?
+3. Who creates replacement Pods when a Deployment-managed Pod disappears?
+4. Why should applications not depend on individual Pod IP addresses?
+5. What is a Kubernetes Service?
+6. What is the difference between Pod and Service?
+7. What is the purpose of labels?
+8. What is the purpose of selectors?
+9. What happens if Service selectors do not match Pod labels?
+10. What is the purpose of EndpointSlices?
+
+**Real-world questions**
+
+11. You have five backend Pods. How can frontend access all of them using one stable endpoint?
+12. Your backend Pods are healthy, but frontend cannot communicate with them. What would you investigate?
+13. A Pod was recreated with a new IP. Does the frontend need to be reconfigured when it uses a Service?
+14. Does increasing Deployment replicas require manually adding Pods to the Service?
+15. Can two different Services select the same Pods?
+
+# **PART A – Final Recap**
+
+By completing Part A, students should understand:
+
+- Why Kubernetes Services are required.
+- Why Pod IP addresses are not reliable long-term endpoints.
+- How a Service provides stable network access.
+- How Services use labels and selectors.
+- What EndpointSlices do.
+- The relationship between Deployment, ReplicaSet, Pod and Service.
+- How frontend, backend and database applications communicate.
+- Why Service selectors are important.
+- Five real-world Service use cases.
+- Basic CKA and interview concepts.
+
+**The most important concept to remember**
+
+```plaintext
+Deployment
+    |
+    v
+ReplicaSet
+    |
+    v
+Pods (dynamic IPs)
+    |
+    v
+Service
+    |
+    v
+Stable network access
+```
+
+A Service provides stable connectivity to eligible Pods even when individual Pods are replaced.
+
+**Next: SESSION 1 – PART B**
+
+We will go deeper into Kubernetes internal mechanics:
+
+1. What exactly happens when you run `kubectl expose deployment`?
+2. How does the API Server process a Service creation request?
+3. How does Kubernetes create EndpointSlices?
+4. How does kube-proxy work?
+5. How does DNS resolve Service names?
+6. How does a request travel from one Pod to another?
+7. What happens when one backend Pod becomes unhealthy?
+
+We will draw the complete internal architecture using Mermaid diagrams and follow a real request from the frontend Pod to the backend container.
