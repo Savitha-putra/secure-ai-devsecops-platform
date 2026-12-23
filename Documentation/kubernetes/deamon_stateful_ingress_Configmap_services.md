@@ -277,3 +277,171 @@ If you want, I can:
 * Add **image links** (`![StatefulSet Cheat Sheet](./images/statefulset.png)`) into this Markdown so you can drop the 4 generated PNGs straight into an `images/` folder in your GitHub repo
 * Create a **single end-to-end Minikube lab `README.md`** where your students deploy a ConfigMap, StatefulSet, Service, and Ingress together in one project
 </FollowUp>
+
+
+# 5-Minute Minikube End-to-End Lab: ConfigMap → StatefulSet → Service → Ingress
+
+This hands-on lab connects four core Kubernetes building blocks into a single working HTTP request flow:
+
+`[External User]` ➔ **`Ingress`** (`shop.local`) ➔ **`ClusterIP Service`** (`web-svc`) ➔ **`StatefulSet Pods`** (`web-0`, `web-1`) ⬅ **`ConfigMap`** (`welcome-page-cm`)
+
+---
+
+## Prerequisites
+* [Minikube](https://k8s.io) installed
+* `kubectl` CLI installed
+* `curl` available in your terminal
+
+---
+
+## Step 1: Start Minikube & Enable the Ingress Addon (60 seconds)
+
+Start an isolated Minikube profile and enable the built-in NGINX Ingress Controller:
+
+```bash
+minikube start -p k8s-core-lab
+minikube addons enable ingress -p k8s-core-lab
+```
+
+Wait until the Ingress Controller pod is running before proceeding:
+
+```bash
+kubectl get pods -n ingress-nginx
+```
+
+---
+
+## Step 2: Deploy the All-in-One Stack (`full-stack-lab.yaml`) (90 seconds)
+
+Apply a single manifest containing:
+1. **ConfigMap (`welcome-page-cm`)**: Stores a custom `index.html` page.
+2. **StatefulSet (`web`)**: Runs 2 ordered replicas (`web-0`, `web-1`) mounting the ConfigMap as `/usr/share/nginx/html`.
+3. **Service (`web-svc`)**: Exposes the StatefulSet pods internally on port `80` via `ClusterIP`.
+4. **Ingress (`web-ingress`)**: Routes external HTTP traffic for `shop.local/` to `web-svc`.
+
+```bash
+cat <<EOF | kubectl apply -f -
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: welcome-page-cm
+data:
+  index.html: |
+    <h1>Hello from Kubernetes!</h1>
+    <p>Served via: Ingress -> ClusterIP Service -> StatefulSet Pod -> ConfigMap</p>
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: web
+spec:
+  serviceName: "web-svc"
+  replicas: 2
+  selector:
+    matchLabels:
+      app: web-app
+  template:
+    metadata:
+      labels:
+        app: web-app
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.25-alpine
+          ports:
+            - containerPort: 80
+          volumeMounts:
+            - name: html-vol
+              mountPath: /usr/share/nginx/html
+      volumes:
+        - name: html-vol
+          configMap:
+            name: welcome-page-cm
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web-svc
+spec:
+  type: ClusterIP
+  selector:
+    app: web-app
+  ports:
+    - port: 80
+      targetPort: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: web-ingress
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: shop.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web-svc
+                port:
+                  number: 80
+EOF
+```
+
+---
+
+## Step 3: Verify Every Link in the Chain (90 seconds)
+
+Run each verification command to confirm that every resource is healthy and connected:
+
+```bash
+# 1. Verify the ConfigMap exists
+kubectl get cm welcome-page-cm
+
+# 2. Verify StatefulSet ordered Pods (web-0, web-1) are Running
+kubectl get pods -l app=web-app -o wide
+
+# 3. Verify the Service discovered both Pod IPs as Endpoints
+kubectl get endpoints web-svc
+
+# 4. Verify the Ingress received an ADDRESS (IP)
+kubectl get ingress web-ingress
+```
+
+---
+
+## Step 4: Test Live Traffic & Live ConfigMap Updates (60 seconds)
+
+### 1. Send an HTTP Request Through the Ingress Controller
+Use `curl` with a custom `Host` header pointing to your Minikube IP:
+
+```bash
+curl -H "Host: shop.local" http://\$(minikube ip -p k8s-core-lab)
+```
+
+*(Note: If you are running Docker Desktop driver on macOS or Windows where the Minikube IP isn't directly routable from your host, run `minikube tunnel -p k8s-core-lab` in a separate terminal and query `curl -H "Host: shop.local" http://127.0.0.1` instead.)*
+
+### 2. Live Demo: Update Website Content Without Rebuilding an Image
+Patch the ConfigMap directly and watch NGINX serve the updated HTML once `kubelet` syncs the mounted volume (~60 seconds):
+
+```bash
+kubectl patch cm welcome-page-cm -p '{"data":{"index.html":"<h1>Updated Live via ConfigMap!</h1>"}}'
+```
+
+Wait ~60 seconds, then re-run the `curl` command:
+
+```bash
+curl -H "Host: shop.local" http://\$(minikube ip -p k8s-core-lab)
+```
+
+---
+
+## Step 5: Cleanup
+
+Delete the lab cluster when finished:
+
+```bash
+minikube delete -p k8s-core-lab
+```
