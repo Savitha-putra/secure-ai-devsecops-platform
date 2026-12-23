@@ -28,6 +28,8 @@ A **StatefulSet** manages stateful applications that require **stable, unique ne
 * **Distributed Caches & Key-Value Stores:** Redis Cluster, etcd, Consul.
 * **Message Brokers & Streaming:** Apache Kafka, RabbitMQ, ZooKeeper.
 
+[statefulset](./images/statefulsethw.jpg)
+
 ### Industry Standards & Best Practices
 * **Pair with a Headless Service:** Always create a Service with `clusterIP: None` so each Pod gets a predictable DNS record (`web-0.nginx-headless.default.svc.cluster.local`).
 * **Use `volumeClaimTemplates`:** Let Kubernetes dynamically provision a separate PersistentVolume per Pod rather than sharing one volume across replicas.
