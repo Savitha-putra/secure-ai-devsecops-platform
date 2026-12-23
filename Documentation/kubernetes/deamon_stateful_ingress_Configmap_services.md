@@ -28,7 +28,12 @@ A **StatefulSet** manages stateful applications that require **stable, unique ne
 * **Distributed Caches & Key-Value Stores:** Redis Cluster, etcd, Consul.
 * **Message Brokers & Streaming:** Apache Kafka, RabbitMQ, ZooKeeper.
 
-[statefulset](./images/statefulsethw.jpg)
+(./images/statefulsethw.jpg)
+
+
+<p align="center">
+  <img src="./images/statefulsethw.jpg" alt="Diagram" width="500">
+</p>
 
 ### Industry Standards & Best Practices
 * **Pair with a Headless Service:** Always create a Service with `clusterIP: None` so each Pod gets a predictable DNS record (`web-0.nginx-headless.default.svc.cluster.local`).
