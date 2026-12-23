@@ -79,6 +79,9 @@ spec:
               cpu: 250m
               memory: 256Mi
 ```
+<p align="center">
+  <img src="./images/statefulsets.jpg" alt="Diagram" width="1000">
+</p>
 
 ### Run, Inspect & Monitor Commands
 
