@@ -8,7 +8,6 @@ Assistant: # Training Plan (6 Hours)
 
 Below is **Session 1, Part A**. Use the copy button on the block and paste it into a file such as `session-1/part-a.md`.
 
-````markdown
 # Session 1 - Part A: Overview of Configuration Management
 
 **Duration:** 30 minutes | **Level:** Beginner | **Prerequisite:** Basic Linux commands
@@ -405,7 +404,6 @@ Write a shell script that:
 ---
 
 **Next:** Session 1 - Part B: Introduction to Ansible and Its Architecture
-````
 
 ## Trainer Tips
 
