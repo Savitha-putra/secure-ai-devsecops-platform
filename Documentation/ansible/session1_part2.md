@@ -1,3 +1,4 @@
+```markdown
 # Session 1 - Part B: Introduction to Ansible and Its Architecture
 
 **Duration:** 30 minutes | **Level:** Beginner | **Prerequisite:** Session 1 - Part A
@@ -423,3 +424,5 @@ The real Ansible equivalent is:
 - **If you run short of time**, skip plugins and collections, which return in Session 3.
 
 Reply **"next"** for **Session 1, Part C: Installation and Configuration**. I'll use **Ubuntu EC2 instances** (one control node and two managed nodes) because your course includes AWS dynamic inventory. If you prefer local VMs or Docker, just tell me
+
+```
