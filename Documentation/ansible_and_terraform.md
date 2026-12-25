@@ -1,5 +1,4 @@
 
-````markdown
 # DevOps Automation Training: Ansible and Terraform
 
 A beginner-friendly, hands-on course on **configuring servers with Ansible**
