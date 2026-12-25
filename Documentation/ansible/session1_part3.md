@@ -1,6 +1,5 @@
 Assistant: Below is **Session 1, Part C**. Save it as `session-1/part-c.md`.
 
-````markdown
 # Session 1 - Part C: Installing and Configuring Ansible Core
 
 **Duration:** 30 minutes | **Level:** Beginner | **Prerequisite:** Parts A and B, and an AWS account
@@ -477,8 +476,6 @@ After the full training, **terminate** all three instances.
 ---
 
 **Next:** Session 1 - Part D: Static Inventories and Ad-hoc Commands
-````
-
 ## Trainer Tips
 
 - **Prepare a backup environment** in case a student has trouble with AWS access.
