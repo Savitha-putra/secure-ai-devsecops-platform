@@ -1,6 +1,5 @@
 Assistant: Below is **Session 2, Part A**. Save it as `session-2/part-a.md`.
 
-````markdown
 # Session 2 - Part A: YAML Basics and Your First Playbook
 
 **Duration:** 30 minutes | **Level:** Beginner | **Prerequisite:** Working lab from Session 1
@@ -445,7 +444,6 @@ Write a playbook named `practice.yml` that:
 ---
 
 **Next:** Session 2 - Part B: Variables and Facts
-````
 
 ## Trainer Tips
 
