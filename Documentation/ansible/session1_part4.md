@@ -1,6 +1,5 @@
 Assistant: Below is **Session 1, Part D**, the final part of Session 1. Save it as `session-1/part-d.md`.
 
-````markdown
 # Session 1 - Part D: Static Inventories and Ad-hoc Commands
 
 **Duration:** 30 minutes | **Level:** Beginner | **Prerequisite:** Working lab from Part C
@@ -420,7 +419,6 @@ A playbook saves all those steps in one file.
 - [ ] I can run ad-hoc commands
 
 **Next:** Session 2 - Part A: YAML Basics and Your First Playbook
-````
 
 ## Trainer Tips
 
