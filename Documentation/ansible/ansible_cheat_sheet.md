@@ -1,6 +1,4 @@
-## File 3: `ansible-cheat-sheet.md`
 
-````markdown
 # Ansible Cheat Sheet
 
 > **Remember:** **Inventory** = who | **Module** = tool | **Task** = one step | **Playbook** = full plan
@@ -183,9 +181,7 @@ ansible-playbook site.yml --ask-vault-pass
 - Test on **one host** first
 - Never put **plain-text secrets** in Git
 - Use **clear names** for every task
-````
 
-## Trainer Tips
 
 - **Keep the answer key in a private repository**, as students can find it even in the history of a public one.
 - **Set up fresh managed nodes for Section F**, or remove earlier lab files, so old configurations don't affect results.
