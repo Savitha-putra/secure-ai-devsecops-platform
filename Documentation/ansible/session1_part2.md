@@ -1,4 +1,3 @@
-```markdown
 # Session 1 - Part B: Introduction to Ansible and Its Architecture
 
 **Duration:** 30 minutes | **Level:** Beginner | **Prerequisite:** Session 1 - Part A
