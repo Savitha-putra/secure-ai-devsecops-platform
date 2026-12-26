@@ -1,6 +1,5 @@
 Assistant: Below is **Session 2, Part C**. Save it as `session-2/part-c.md`.
 
-````markdown
 # Session 2 - Part C: Loops and Conditionals
 
 **Duration:** 30 minutes | **Level:** Beginner | **Prerequisite:** Session 2 - Part B
@@ -542,7 +541,6 @@ ansible-playbook practice-loops.yml -e "app_env=prod"
 ---
 
 **Next:** Session 2 - Part D: Handlers and Idempotency
-````
 
 ## Trainer Tips
 
