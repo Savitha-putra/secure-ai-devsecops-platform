@@ -1,6 +1,3 @@
-Assistant: Below is **Session 3, Part C**. Save it as `session-3/part-c.md`.
-
-````markdown
 # Session 3 - Part C: Ansible Galaxy and Ansible Vault
 
 **Duration:** 30 minutes | **Level:** Beginner | **Prerequisite:** Session 3 - Part B
@@ -349,7 +346,6 @@ Press `Ctrl+D` twice after typing the value, without pressing Enter first.
 ---
 
 **Next:** Session 3 - Part D: Ansible vs Terraform and Final Project
-````
 
 ## Trainer Tips
 
