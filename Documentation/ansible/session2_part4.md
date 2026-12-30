@@ -1,6 +1,3 @@
-Assistant: Below is **Session 2, Part D**, the final part of Session 2. Save it as `session-2/part-d.md`.
-
-````markdown
 # Session 2 - Part D: Handlers and Idempotency
 
 **Duration:** 30 minutes | **Level:** Beginner | **Prerequisite:** Session 2 - Part C
@@ -393,7 +390,7 @@ Write `practice-handlers.yml` that:
 - [ ] I can test a playbook for idempotency
 
 **Next:** Session 3 - Part A: AWS Dynamic Inventory
-````
+
 
 ## Trainer Tips
 
