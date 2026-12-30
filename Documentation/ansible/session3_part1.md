@@ -1,6 +1,3 @@
-Assistant: Below is **Session 3, Part A**. Save it as `session-3/part-a.md`.
-
-````markdown
 # Session 3 - Part A: AWS Dynamic Inventory
 
 **Duration:** 30 minutes | **Level:** Beginner | **Prerequisite:** Sessions 1 and 2, and the EC2 lab
@@ -358,7 +355,7 @@ If hosts appear, the problem is in your tags.
 ---
 
 **Next:** Session 3 - Part B: Creating and Managing Ansible Roles
-````
+
 
 ## Trainer Tips
 
