@@ -1,6 +1,3 @@
-Assistant: Below is **Session 3, Part D**, the final part of the module. Save it as `session-3/part-d.md`.
-
-````markdown
 # Session 3 - Part D: Ansible vs Terraform and Final Project
 
 **Duration:** 30 minutes | **Level:** Beginner | **Prerequisite:** All earlier parts
@@ -359,7 +356,6 @@ Save your work to Git first, without any secrets. Then:
 - **Terraform:** provision infrastructure as code
 
 **Congratulations! You have completed Module 5: Configuration Automation using Ansible.**
-````
 
 ## Trainer Tips
 
