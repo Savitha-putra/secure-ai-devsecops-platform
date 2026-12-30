@@ -1,6 +1,3 @@
-Assistant: Below is **Session 3, Part B**. Save it as `session-3/part-b.md`.
-
-````markdown
 # Session 3 - Part B: Creating and Managing Ansible Roles
 
 **Duration:** 30 minutes | **Level:** Beginner | **Prerequisite:** Session 3 - Part A
@@ -382,7 +379,6 @@ Keep this role, as you can reuse it in the final project.
 ---
 
 **Next:** Session 3 - Part C: Ansible Galaxy and Ansible Vault
-````
 
 ## Trainer Tips
 
